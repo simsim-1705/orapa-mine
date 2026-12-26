@@ -31,6 +31,11 @@ body{overscroll-behavior-y:contain;-webkit-tap-highlight-color:transparent;-webk
 button,svg,h1,h2{-webkit-user-select:none;user-select:none}
 textarea,input{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
 main{max-width:1000px;margin:0 auto;padding:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+#boxCard{margin-top:0}
+#boxCard summary{color:var(--text)}
+#boxCode{font:600 20px ui-monospace,monospace;letter-spacing:2px;-webkit-user-select:text;user-select:text}
+#boxLobby h2{margin:0 0 4px}
+#boxCodeIn{flex:1;min-width:0;text-transform:uppercase;letter-spacing:1px}
 #installBox{margin:0 0 12px;padding:10px 12px;border:1px dashed var(--line);border-radius:10px}
 #installBox p{margin:0 0 6px}
 #installBox[hidden]{display:none}
@@ -152,10 +157,21 @@ body.dragging,body.dragging *{user-select:none;-webkit-user-select:none;cursor:g
     <p id="installTxt" class="muted"></p>
     <button id="btnInstall" hidden>Installer l'application</button>
   </div>
-  <p>Créez une partie et donnez le code à l'autre joueur, ou rejoignez avec le code reçu.</p>
-  <div class="row"><button id="btnHost">Créer une partie</button></div>
-  <div class="row"><input id="codeIn" placeholder="CODE" maxlength="4" autocapitalize="characters" autocomplete="off"><button id="btnJoin">Rejoindre</button></div>
-  <p id="lobbyMsg" class="muted"></p>
+  <div id="boxLobby">
+    <h2>Partie en ligne</h2>
+    <p class="muted" style="margin:0 0 6px">Créez une partie et donnez le code une seule fois à l'autre joueur. Ensuite chacun joue quand il veut : vos coups attendent dans une boîte aux lettres chiffrée, il suffit de rouvrir le jeu pour reprendre.</p>
+    <div class="row"><button id="btnBoxHost">Créer une partie en ligne</button></div>
+    <div class="row"><input id="boxCodeIn" placeholder="CODE DE LA PARTIE" maxlength="20" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false"><button id="btnBoxJoin">Rejoindre</button></div>
+    <p id="boxLobbyMsg" class="muted"></p>
+    <button id="btnBoxTest" class="linkbtn">Tester la boîte aux lettres</button>
+  </div>
+  <details id="direct">
+    <summary>Partie en direct (les deux joueurs connectés en même temps)</summary>
+    <p>Créez une partie et donnez le code à l'autre joueur, ou rejoignez avec le code reçu.</p>
+    <div class="row"><button id="btnHost">Créer une partie</button></div>
+    <div class="row"><input id="codeIn" placeholder="CODE" maxlength="4" autocapitalize="characters" autocomplete="off"><button id="btnJoin">Rejoindre</button></div>
+    <p id="lobbyMsg" class="muted"></p>
+  </details>
   <details>
     <summary>Règles en bref</summary>
     <p>Chaque joueur cache 5 gemmes (1 rouge, 1 jaune, 1 bleue, 2 blanches) dans une mine de 10 x 8 cases. Le but est de trouver la position, la forme et l'orientation de toutes les gemmes de l'adversaire.</p>
@@ -185,6 +201,13 @@ body.dragging,body.dragging *{user-select:none;-webkit-user-select:none;cursor:g
 
 <section id="game">
   <div class="card"><strong id="status"></strong><span id="sub" class="muted"></span><button id="btnLink" class="linkbtn" hidden>Connexion en panne ? Se reconnecter</button></div>
+  <details class="card" id="boxCard" hidden>
+    <summary><strong>Partie en ligne</strong> <span id="boxSum" class="muted"></span></summary>
+    <p class="muted" style="margin:8px 0 2px">Code de la partie (à donner une seule fois à l'adversaire) :</p>
+    <p style="margin:2px 0 6px"><span id="boxCode"></span></p>
+    <div class="row"><button id="btnBoxCopy">Copier le code</button><button id="btnBoxShare" hidden>Partager</button><button id="btnBoxSync">Actualiser</button></div>
+    <p id="boxStat" class="muted" style="margin:4px 0 0"></p>
+  </details>
   <div class="card" id="reconCard" hidden>
     <h2>Reconnexion</h2>
     <p class="muted" style="margin:0 0 8px">La connexion est coupée. La partie est sauvegardée : refaites l'échange de codes, comme au début. Les messages en attente sont renvoyés automatiquement une fois reconnectés.</p>
@@ -487,7 +510,9 @@ const G={layout:null,notes:null,rays:[],log:[],turn:null,waiting:false,over:fals
   // messagerie fiable et reprise (voir plus bas)
   gid:null,met:false,seqOut:0,lastRecv:0,outbox:[],online:false,lost:false,
   // mode solo : mine cachée par l'ordinateur, score = nombre d'actions
-  solo:false,hidden:null,actions:0};
+  solo:false,hidden:null,actions:0,
+  // partie en ligne par boîte aux lettres : {code} ou null
+  box:null};
 
 function newGame(){
   G.notes=Array.from({length:ROWS},()=>Array(COLS).fill(null));
@@ -498,7 +523,7 @@ const VERSION='save-1';
 function fatal(title,text){
   G.lost=true; G.over=true;
   $('status').textContent=title; $('sub').textContent=text;
-  ['rulesCard','setupCard','optCard','mineCard','oppCard','reconCard'].forEach(i=>{$(i).hidden=true;});
+  ['rulesCard','setupCard','optCard','mineCard','oppCard','reconCard','boxCard'].forEach(i=>{$(i).hidden=true;});
   $('layoutBox').style.display='none'; $('btnNew').hidden=true; $('btnLink').hidden=true;
 }
 function versionMismatch(v){
@@ -547,7 +572,9 @@ const makeGid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
 function post(p){ G.outbox.push({q:++G.seqOut,p}); }       // mis en file, envoyé par commit()
 function pruneOutbox(a){ G.outbox=G.outbox.filter(e=>e.q>a); }
 function flush(){
-  if(G.lost||!(conn&&conn.open&&G.online&&helloSent&&G.helloOk)) return;
+  if(G.lost) return;
+  if(G.box){ boxFlush(); return; }
+  if(!(conn&&conn.open&&G.online&&helloSent&&G.helloOk)) return;
   for(const e of G.outbox){
     if(e.q<=sentUpTo) continue;
     try{ conn.send({q:e.q,a:G.lastRecv,p:e.p}); sentUpTo=e.q; }catch(err){ console.error(err); return; }
@@ -746,6 +773,7 @@ function soloGrid(){
   return _soloGrid;
 }
 function startSolo(ext){
+  boxStop();
   role='host';
   ext={diamond:!!ext.diamond,black:!!ext.black};
   setExtensions(ext);
@@ -756,7 +784,7 @@ function startSolo(ext){
     chk:{},myRematch:false,oppRematch:false,prevMine:false,prevOver:false,sel:{col:'B',s:-1},
     myExt:Object.assign({},ext),oppExt:Object.assign({},ext),ext:Object.assign({},ext),rulesOk:true,oppRulesOk:true,
     gid:makeGid(),met:true,seqOut:0,lastRecv:0,outbox:[],online:true,lost:false,helloOk:true,
-    solo:true,hidden:serialize(grid),actions:0});
+    solo:true,hidden:serialize(grid),actions:0,box:null});
   newGame();
   $('lobby').style.display='none'; $('game').style.display='block';
   buildPalette(); render();
@@ -977,9 +1005,9 @@ function renderView(){
     st.textContent=G.winner===role?'Victoire !':'Défaite';
     sub.textContent=G.winner===role?'Vous avez trouvé la mine adverse.':'Votre adversaire a gagné.';
     if(G.oppRematch&&!G.myRematch) sub.textContent+=" L'adversaire propose une revanche.";
-  } else if(G.waiting){ st.textContent='Réponse en attente…'; sub.textContent=''; }
+  } else if(G.waiting){ st.textContent='Réponse en attente…'; sub.textContent=G.box?"Votre adversaire la verra à sa prochaine ouverture du jeu. Vous pouvez fermer la page.":''; }
   else if(G.turn===role){ st.textContent='À vous de jouer'; sub.textContent=`Essais de solution restants : ${G.attempts}`; }
-  else { st.textContent="Tour de l'adversaire"; sub.textContent='Vous pouvez annoter votre grille en attendant.'; }
+  else { st.textContent="Tour de l'adversaire"; sub.textContent=G.box?'Vous pouvez annoter votre grille, ou fermer la page et revenir plus tard.':'Vous pouvez annoter votre grille en attendant.'; }
   if(!G.over&&extNames.length) sub.textContent+=` ${recap}`;
 
   if(!myTurn()&&G.mode!=='note') G.mode='note';
@@ -1026,9 +1054,10 @@ function render(){
   renderView();
   const off=!!(G.notes&&role&&G.gid&&!G.online&&!G.lost);
   $('reconCard').hidden=!off;
-  $('btnLink').hidden=!(G.notes&&G.online&&!G.lost&&!G.solo);
+  $('btnLink').hidden=!(G.notes&&G.online&&!G.lost&&!G.solo&&!G.box);
   $('btnHome').hidden=$('game').style.display!=='block';
   if(G.phase!=='setup') $('board').style.touchAction='';
+  boxRender();
   if(off){
     $('reconHost').hidden=role!=='host'; $('reconGuest').hidden=role!=='guest';
     if(!G.over) $('status').textContent='Connexion coupée';
@@ -1043,7 +1072,7 @@ const SLOT=new URLSearchParams(location.search).get('slot')||'';
 const SAVE_KEY='orapamine-save'+(SLOT?'-'+SLOT:'');
 const PERSIST=['gid','met','seqOut','lastRecv','outbox','layout','notes','rays','asks','log','turn','waiting','over','winner',
   'attempts','oppAttempts','oppLayout','reveal','phase','placed','ready','oppReady','myExt','oppExt','ext',
-  'rulesOk','oppRulesOk','myRematch','oppRematch','sel','solo','hidden','actions'];
+  'rulesOk','oppRulesOk','myRematch','oppRematch','sel','solo','hidden','actions','box'];
 function save(){
   if(!role||!G.gid||G.lost||!G.notes) return;
   try{
@@ -1066,13 +1095,14 @@ async function okToStartNew(){
 }
 function restore(s){
   role=s.role;
-  Object.assign(G,{solo:false,hidden:null,actions:0},s.G);
+  Object.assign(G,{solo:false,hidden:null,actions:0,box:null},s.G);
   setExtensions(G.ext);
   Object.assign(G,{selG:null,cur:null,hover:null,mode:G.solo?'ray':'note',showMine:false,chk:{},setupMsg:'',
-    prevMine:false,prevOver:G.over,online:!!G.solo,helloOk:!!G.solo,lost:false});
+    prevMine:false,prevOver:G.over,online:!!(G.solo||G.box),helloOk:!!(G.solo||G.box),lost:false});
   helloSent=false; sentUpTo=Infinity;
   $('lobby').style.display='none'; $('game').style.display='block';
   buildPalette(); render();
+  if(G.box) boxStart(G.box.code);
 }
 function showResume(){
   const s=loadSave(), el=$('resumeCard');
@@ -1081,9 +1111,9 @@ function showResume(){
   const ok=s.version===VERSION;
   const ph=s.G.over?'partie terminée':({rules:'choix des règles',setup:'placement des gemmes',play:'partie en cours'}[s.G.phase]||'partie');
   let d=''; try{ d=new Date(s.t).toLocaleString('fr-FR',{dateStyle:'short',timeStyle:'short'}); }catch(e){}
-  const who=s.G.solo?'Énigme en solo':(s.role==='host'?'Vous aviez créé la partie':'Vous aviez rejoint la partie');
+  const who=s.G.solo?'Énigme en solo':(s.G.box?'Partie en ligne ('+(s.role==='host'?"vous l'aviez créée":"vous l'aviez rejointe")+')':(s.role==='host'?'Vous aviez créé la partie':'Vous aviez rejoint la partie'));
   $('resumeInfo').textContent=who+` (${ph}${d?', dernière action le '+d:''}). `+
-    (ok?(s.G.solo?`${s.G.actions||0} action${(s.G.actions||0)>1?'s':''} utilisée${(s.G.actions||0)>1?'s':''}.`:(s.role==='host'?"À la reprise, vous lancerez l'invitation de reconnexion.":"À la reprise, vous répondrez à l'invitation du créateur.")):
+    (ok?(s.G.solo?`${s.G.actions||0} action${(s.G.actions||0)>1?'s':''} utilisée${(s.G.actions||0)>1?'s':''}.`:s.G.box?"À la reprise, vos coups en attente sont envoyés et ceux de l'adversaire sont lus automatiquement.":(s.role==='host'?"À la reprise, vous lancerez l'invitation de reconnexion.":"À la reprise, vous répondrez à l'invitation du créateur.")):
         "Cette sauvegarde vient d'une autre version du jeu et ne peut pas être reprise.");
   $('btnResume').hidden=!ok;
 }
@@ -1326,7 +1356,7 @@ $('btnTheme').onclick=()=>{
 };
 applyTheme();
 $('btnHome').onclick=async()=>{
-  const live=!G.solo&&!G.over&&!G.lost&&G.notes;
+  const live=!G.solo&&!G.box&&!G.over&&!G.lost&&G.notes;
   if(live&&!(await askConfirm("Retourner à l'accueil ? La partie est sauvegardée et vous pourrez la reprendre, mais votre adversaire sera déconnecté.",'Accueil'))) return;
   save();
   location.reload();
@@ -1437,6 +1467,216 @@ function wireManual(p,isLobby){
     }catch(e){say('Invitation invalide.');}
   };
 }
+// ---------- Boîte aux lettres en ligne (Firebase Realtime Database, API REST) ----------
+// Chaque joueur écrit ses messages dans son propre journal : /g/<salle>/<host|guest>/<numéro à 6 chiffres>.
+// Les messages sont ceux de la messagerie fiable (numérotés, sauvegardés avant envoi, jamais traités deux fois) :
+// un coup reste donc dans la boîte tant que l'adversaire n'a pas rouvert le jeu. Les mines ne quittent jamais
+// les téléphones. Tout est chiffré (AES-GCM) avec une clé tirée du code de la partie, que seuls les deux joueurs
+// connaissent : la base ne voit que du texte illisible. La salle porte un nom dérivé du code, impossible à deviner.
+const FB_URL='https://orapa-mine-0502-default-rtdb.europe-west1.firebasedatabase.app';
+const BOXV='box-1';
+let BOX_URL=FB_URL;
+try{   // adresse de test : seulement depuis un fichier local ou localhost
+  const h=location.hostname, u=new URLSearchParams(location.search).get('fb');
+  if(u&&(location.protocol==='file:'||h==='localhost'||h==='127.0.0.1')) BOX_URL=u.replace(/\/+$/,'');
+}catch(e){}
+const CODE_ALPHA='ABCDEFGHJKMNPQRSTUVWXYZ23456789', CODE_LEN=12;
+const pad6=q=>String(q).padStart(6,'0');
+const te=new TextEncoder(), td=new TextDecoder();
+const b64=u=>{ let s=''; for(let i=0;i<u.length;i+=0x8000) s+=String.fromCharCode.apply(null,u.subarray(i,i+0x8000)); return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,''); };
+const unb64=t=>{ t=t.replace(/-/g,'+').replace(/_/g,'/'); t+='==='.slice((t.length+3)%4); const s=atob(t), u=new Uint8Array(s.length); for(let i=0;i<s.length;i++) u[i]=s.charCodeAt(i); return u; };
+function boxNewCode(){
+  let s=''; const lim=256-(256%CODE_ALPHA.length);
+  while(s.length<CODE_LEN){ const a=crypto.getRandomValues(new Uint8Array(32)); for(const x of a){ if(x<lim&&s.length<CODE_LEN) s+=CODE_ALPHA[x%CODE_ALPHA.length]; } }
+  return s;
+}
+const fmtCode=c=>c.replace(/(.{4})(?=.)/g,'$1-');
+function normCode(t){ const c=String(t||'').toUpperCase().replace(/[^A-Z0-9]/g,''); return c.length===CODE_LEN&&[...c].every(x=>CODE_ALPHA.includes(x))?c:null; }
+async function boxDerive(code){
+  const base=await crypto.subtle.importKey('raw',te.encode(code),'PBKDF2',false,['deriveBits']);
+  const bits=new Uint8Array(await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt:te.encode('orapamine-box-v1'),iterations:100000},base,512));
+  const key=await crypto.subtle.importKey('raw',bits.slice(0,32),'AES-GCM',false,['encrypt','decrypt']);
+  const rh=[...bits.slice(32,48)].map(x=>x.toString(16).padStart(2,'0')).join('');
+  return {key,rh};
+}
+async function boxSeal(obj,aad){
+  const iv=crypto.getRandomValues(new Uint8Array(12));
+  const ct=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:te.encode(aad)},BX.key,te.encode(JSON.stringify(obj))));
+  const out=new Uint8Array(12+ct.length); out.set(iv); out.set(ct,12); return b64(out);
+}
+async function boxOpen(str,aad){
+  const raw=unb64(str);
+  const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:raw.slice(0,12),additionalData:te.encode(aad)},BX.key,raw.slice(12));
+  return JSON.parse(td.decode(pt));
+}
+async function fb(method,path,body,query){
+  const ac=new AbortController(), to=setTimeout(()=>ac.abort(),12000);
+  try{
+    const opt={method,cache:'no-store',signal:ac.signal};
+    if(body!==undefined){ opt.body=JSON.stringify(body); opt.headers={'Content-Type':'text/plain;charset=UTF-8'}; }
+    const r=await fetch(BOX_URL+path+'.json'+(query||''),opt);
+    if(!r.ok){ const e=new Error('HTTP '+r.status); e.status=r.status; throw e; }
+    return await r.json();
+  } finally { clearTimeout(to); }
+}
+function boxErrText(e){
+  if(!e) return '';
+  if(e.status===401||e.status===403) return "Accès refusé par la base : les règles Firebase ne sont pas publiées ou ne correspondent pas.";
+  if(e.status===404) return "Base introuvable : vérifiez l'adresse de la base dans le jeu.";
+  if(e.name==='AbortError'||e.name==='TypeError') return 'Réseau injoignable. Vos coups sont gardés et partiront au retour du réseau.';
+  return 'Erreur de la boîte aux lettres ('+(e.message||e)+').';
+}
+
+let BX=null;   // {code,rh,key,timer,retry,polling,sending,err,lastOk,bad}
+function boxStop(){ if(BX){ clearTimeout(BX.timer); clearTimeout(BX.retry); BX.dead=true; BX=null; } }
+async function boxStart(code){
+  boxStop();
+  const me={code,dead:false,err:null,lastOk:0,bad:null,polling:false,sending:false};
+  BX=me; boxRender();
+  let d; try{ d=await boxDerive(code); }catch(e){ me.err=e; boxRender(); return; }
+  if(BX!==me) return;
+  me.key=d.key; me.rh=d.rh;
+  const loop=async()=>{
+    if(BX!==me) return;
+    if(!document.hidden) await boxPoll();
+    if(BX===me) me.timer=setTimeout(loop,me.err?6000:2000);
+  };
+  boxFlush(); loop();
+}
+async function boxFlush(){
+  const me=BX; if(!me||!me.key||me.sending||G.lost) return;
+  me.sending=true;
+  try{
+    while(BX===me&&G.outbox.length&&!G.lost){
+      const e=G.outbox[0], k=pad6(e.q);
+      const sealed=await boxSeal({v:BOXV,q:e.q,a:G.lastRecv,p:e.p},`${me.rh}|${role}|${k}`);
+      await fb('PUT',`/g/${me.rh}/${role}/${k}`,sealed);
+      G.outbox=G.outbox.filter(x=>x.q!==e.q);   // écrit : la base le garde, inutile de le renvoyer
+      save(); me.err=null; me.lastOk=Date.now();
+    }
+  }catch(err){ me.err=err; clearTimeout(me.retry); me.retry=setTimeout(boxFlush,4000); }
+  me.sending=false; boxRender();
+}
+async function boxPoll(){
+  const me=BX; if(!me||!me.key||me.polling||G.lost) return;
+  me.polling=true;
+  try{
+    for(let round=0;round<20&&BX===me&&!G.lost;round++){
+      const from=pad6(G.lastRecv+1);
+      const data=await fb('GET',`/g/${me.rh}/${other(role)}`,undefined,`?orderBy=%22%24key%22&startAt=%22${from}%22&limitToFirst=50`);
+      me.err=null; me.lastOk=Date.now();
+      const keys=data?Object.keys(data).sort():[];
+      let got=0;
+      for(const k of keys){
+        const q=parseInt(k,10);
+        if(q<=G.lastRecv) continue;
+        if(q!==G.lastRecv+1) break;   // trou : on attend la suite
+        let m;
+        try{ m=await boxOpen(data[k],`${me.rh}|${other(role)}|${k}`); }
+        catch(e){ me.bad="Un message de l'adversaire est illisible (code différent ?). Vérifiez que vous avez le même code."; break; }
+        me.bad=null;
+        if(m.v!==BOXV){ versionMismatch(m.v); break; }
+        onIncoming({q:m.q,a:m.a,p:m.p}); got++;
+        if(BX!==me||G.lost) break;
+      }
+      if(got<keys.length||keys.length<50||!got) break;   // plus rien de neuf à lire
+    }
+  }catch(err){ me.err=err; }
+  me.polling=false; boxRender();
+}
+function boxRender(){
+  const card=$('boxCard');
+  if(!G.box){ card.hidden=true; return; }
+  card.hidden=false;
+  $('boxCode').textContent=fmtCode(G.box.code);
+  const pend=G.outbox.length, err=BX&&BX.err;
+  let sum, stat;
+  if(!BX||!BX.key){ sum='· préparation…'; stat=BX&&BX.err?boxErrText(BX.err):'Préparation de la boîte aux lettres…'; }
+  else if(err){ sum='· hors ligne'+(pend?` (${pend} coup${pend>1?'s':''} à envoyer)`:''); stat=boxErrText(err); }
+  else {
+    sum=pend?'· envoi en cours…':'· connectée';
+    const t=BX.lastOk?new Date(BX.lastOk).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit',second:'2-digit'}):'';
+    stat=t?`Dernière vérification à ${t}. Le jeu relit la boîte toutes les 2 secondes tant qu'il est ouvert.`:'';
+  }
+  if(BX&&BX.bad) stat=BX.bad;
+  else if(role==='host'&&G.lastRecv===0&&!err) stat="En attente de l'adversaire : donnez-lui le code ci-dessus. "+stat;
+  $('boxSum').textContent=sum; $('boxStat').textContent=stat;
+}
+function boxLobbyMsg(t){ $('boxLobbyMsg').textContent=t; }
+function boxEnter(code,rh){
+  G.box={code}; G.gid='box-'+rh.slice(0,16); G.online=true; G.helloOk=true; G.met=true;
+  newGame();
+  $('lobby').style.display='none'; $('game').style.display='block';
+  buildPalette();
+  post({t:'hi'});
+  render(); commit();
+}
+async function boxPrecheck(){
+  if(!(window.isSecureContext&&window.crypto&&crypto.subtle)){ boxLobbyMsg("Cette page doit être ouverte en https (ou en local) pour chiffrer les coups."); return false; }
+  return true;
+}
+$('btnBoxHost').onclick=async()=>{
+  if(!(await okToStartNew())) return;
+  if(!(await boxPrecheck())) return;
+  const b=$('btnBoxHost'); b.disabled=true; boxLobbyMsg('Création de la partie…');
+  try{
+    let code, d;
+    for(let i=0;i<5;i++){
+      code=boxNewCode(); d=await boxDerive(code);
+      if(!(await fb('GET',`/g/${d.rh}/host/${pad6(1)}`))) break;   // nom de salle libre
+      d=null;
+    }
+    if(!d) throw new Error('salle occupée');
+    role='host';
+    boxEnter(code,d.rh); $('boxCard').open=true;
+    boxStart(code);
+  }catch(e){ boxLobbyMsg(boxErrText(e)); }
+  b.disabled=false;
+};
+$('btnBoxJoin').onclick=async()=>{
+  const code=normCode($('boxCodeIn').value);
+  if(!code){ boxLobbyMsg(`Entrez le code complet : ${CODE_LEN} caractères (lettres et chiffres, sans O, I, L, 0 ni 1).`); return; }
+  if(!(await okToStartNew())) return;
+  if(!(await boxPrecheck())) return;
+  const b=$('btnBoxJoin'); b.disabled=true; boxLobbyMsg('Recherche de la partie…');
+  try{
+    const d=await boxDerive(code);
+    if(!(await fb('GET',`/g/${d.rh}/host/${pad6(1)}`))){ boxLobbyMsg('Code introuvable : vérifiez-le, ou demandez-en un nouveau au créateur.'); b.disabled=false; return; }
+    if(await fb('GET',`/g/${d.rh}/guest/${pad6(1)}`)){ boxLobbyMsg("Cette partie a déjà été rejointe, depuis ce téléphone ou un autre. Reprenez-la depuis l'appareil qui l'a rejointe, ou demandez un nouveau code."); b.disabled=false; return; }
+    role='guest';
+    boxEnter(code,d.rh);
+    boxStart(code);
+  }catch(e){ boxLobbyMsg(boxErrText(e)); }
+  b.disabled=false;
+};
+$('btnBoxTest').onclick=async()=>{
+  boxLobbyMsg('Test en cours…');
+  const room='0'.repeat(32), path=`/g/${room}/host/000001`;
+  try{
+    await fb('PUT',path,'test');
+    const back=await fb('GET',path);
+    await fb('DELETE',path);
+    const gone=await fb('GET',path);
+    boxLobbyMsg(back==='test'&&gone===null?'Boîte aux lettres opérationnelle : écriture, lecture et suppression réussies.':'Réponse inattendue de la base : '+JSON.stringify(back));
+  }catch(e){ boxLobbyMsg('Échec : '+boxErrText(e)+(e.status?` (HTTP ${e.status})`:(e.name?` (${e.name})`:''))); }
+};
+$('btnBoxCopy').onclick=async()=>{
+  if(!G.box) return;
+  try{ await navigator.clipboard.writeText(fmtCode(G.box.code)); showToast('Code copié.'); }
+  catch(e){ showToast('Copie impossible : sélectionnez le code à la main.'); }
+};
+if(navigator.share){
+  $('btnBoxShare').hidden=false;
+  $('btnBoxShare').onclick=()=>{
+    if(!G.box) return;
+    const url=location.href.split('#')[0].split('?')[0];
+    navigator.share({title:'Orapa Mine',text:`Code de la partie Orapa Mine : ${fmtCode(G.box.code)}\n${url}`}).catch(()=>{});
+  };
+}
+$('btnBoxSync').onclick=()=>{ if(BX){ BX.err=null; boxFlush(); boxPoll(); showToast('Boîte aux lettres actualisée.'); } };
+document.addEventListener('visibilitychange',()=>{ if(!document.hidden&&BX){ boxFlush(); boxPoll(); } });
+window.addEventListener('online',()=>{ if(BX){ boxFlush(); boxPoll(); } });
+
 wireManual('m',true);
 wireManual('rc',false);
 showResume();
