@@ -1,0 +1,1469 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0f172a" id="themeColor">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Orapa Mine">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="description" content="Orapa Mine : jeu de déduction à deux en ligne, ou seul.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="icon" href="icons/icon-192.png" type="image/png" sizes="192x192">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<title>Orapa Mine</title>
+<script>try{var t=localStorage.getItem('orapamine-theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+<style>
+:root{--bg:#0f172a;--panel:#1e293b;--line:#334155;--text:#e2e8f0;--muted:#94a3b8;--accent:#38bdf8;--onaccent:#0f172a;--field:#0b1220;--ok:#4ade80;--ko:#f87171;--err:#fca5a5;--tabon:#1e3a5f;--tabonb:#3b82f6;--scrim:rgba(2,6,23,.72);color-scheme:dark}
+@media (prefers-color-scheme:light){:root:not([data-theme=dark]){--bg:#eef2f7;--panel:#fff;--line:#cbd5e1;--text:#0f172a;--muted:#475569;--accent:#0369a1;--onaccent:#fff;--field:#f8fafc;--ok:#15803d;--ko:#b91c1c;--err:#b91c1c;--tabon:#dbeafe;--tabonb:#2563eb;--scrim:rgba(15,23,42,.45);color-scheme:light}}
+:root[data-theme=light]{--bg:#eef2f7;--panel:#fff;--line:#cbd5e1;--text:#0f172a;--muted:#475569;--accent:#0369a1;--onaccent:#fff;--field:#f8fafc;--ok:#15803d;--ko:#b91c1c;--err:#b91c1c;--tabon:#dbeafe;--tabonb:#2563eb;--scrim:rgba(15,23,42,.45);color-scheme:light}
+/* Plateaux : toujours foncés, bleu pour la mine de J1 (créateur), rouge pour celle de J2 */
+svg.bo-host{--bf:#14284b;--bi:#0b1830;--bl:#1f3a66;--bs:#4a6fa8}
+svg.bo-guest{--bf:#3a1620;--bi:#240c13;--bl:#4f2330;--bs:#a04a62}
+.bo-frame{fill:var(--bf)}.bo-in{fill:var(--bi);stroke:var(--bs)}.bo-ln{stroke:var(--bl)}
+svg.mini{padding:3px;box-sizing:content-box;background:#16233a;border-radius:6px}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.4 system-ui,-apple-system,sans-serif}
+html{-webkit-text-size-adjust:100%}
+body{overscroll-behavior-y:contain;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none}
+button,svg,h1,h2{-webkit-user-select:none;user-select:none}
+textarea,input{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
+main{max-width:1000px;margin:0 auto;padding:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+#installBox{margin:0 0 12px;padding:10px 12px;border:1px dashed var(--line);border-radius:10px}
+#installBox p{margin:0 0 6px}
+#installBox[hidden]{display:none}
+h1{font-size:20px;margin:0 0 12px}
+.top{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:12px}
+.top h1{margin:0}
+#btnHelp,#btnTheme{flex:none;width:34px;height:34px;border-radius:50%;padding:0;font-weight:700;font-size:17px}
+svg.ico{width:18px;height:18px;max-width:none;margin:0 auto;display:block}
+#helpOv{position:fixed;inset:0;background:var(--scrim);display:none;align-items:center;justify-content:center;padding:16px;z-index:50}
+#helpOv.open{display:flex}
+#helpBox{background:var(--panel);border:1px solid var(--line);border-radius:12px;max-width:560px;width:100%;max-height:88vh;overflow:auto;padding:16px}
+#btnHome{flex:none;height:34px;padding:0 12px;border-radius:17px;font-size:14px}
+.topbtns{display:flex;gap:8px;align-items:center}
+.tabs{display:flex;gap:8px;margin:10px 0 0}
+.tabs button{flex:1}
+.tabs button.on{background:var(--tabon);border-color:var(--tabonb);color:var(--text)}
+.stab td:first-child{width:96px;padding-right:14px}
+.stab svg{display:block;width:auto;max-width:none;margin:2px 0}
+.ctab{width:100%;border-collapse:collapse;font-size:14px}
+.ctab th{text-align:left;color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.04em;padding:12px 0 4px}
+.ctab td{padding:5px 10px 5px 0;vertical-align:middle;border-bottom:1px solid var(--line)}
+.ctab td:first-child{white-space:nowrap}
+.sw.big{width:18px;height:18px;margin-right:8px;vertical-align:-4px;border-radius:4px}
+#helpNotes{margin:12px 0 0;padding-left:18px;font-size:14px}
+#helpNotes li{margin:4px 0}
+h2{font-size:14px;margin:0 0 8px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.04em}
+button{font:inherit;color:var(--text);background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px 12px;cursor:pointer}
+button:hover:not(:disabled){border-color:var(--accent)}
+button.on{background:var(--accent);color:var(--onaccent);border-color:var(--accent)}
+button:disabled{opacity:.4;cursor:not-allowed}
+input{font:inherit;color:var(--text);background:var(--field);border:1px solid var(--line);border-radius:8px;padding:8px 12px;width:110px;text-transform:uppercase;letter-spacing:.15em}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:12px}
+.muted{color:var(--muted)}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0;align-items:center}
+#game{display:none}
+.layout{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:12px;align-items:start}
+@media(max-width:760px){.layout{grid-template-columns:1fr}}
+#status{font-size:17px}
+#sub{display:block;margin-top:2px}
+.pal button{padding:4px 10px;min-width:36px}
+.sw{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-1px;margin-right:4px;border:1px solid #64748b}
+svg{display:block;width:100%;height:auto;max-width:560px;margin:0 auto}
+svg text{font:12px system-ui,sans-serif;fill:#cbd5e1;text-anchor:middle;dominant-baseline:central;user-select:none}
+.bd circle{fill:transparent;stroke:none}
+.ray-mode .bd{cursor:pointer}
+.ray-mode .bd circle{stroke:#38bdf8;stroke-dasharray:2 2}
+.ask-mode .cell,.note-mode .cell{cursor:pointer}
+.cell{fill:transparent}
+.ask-mode .cell:hover{fill:rgba(56,189,248,.25)}
+.note-mode .cell:hover{fill:rgba(255,255,255,.08)}
+ol#log{margin:0;padding-left:20px;max-height:260px;overflow:auto}
+ol#log li{margin:2px 0}
+.opt{display:flex;gap:8px;align-items:center;margin:4px 0;cursor:pointer}
+.opt input{width:auto;padding:0;text-transform:none;letter-spacing:0}
+#chkOut{margin-top:8px}
+#chkOut ul{margin:6px 0 0;padding-left:18px;max-height:220px;overflow:auto}
+#chkOut li{margin:2px 0}
+.ok{color:var(--ok)}.ko{color:var(--ko)}.unk{color:var(--muted)}
+textarea{display:block;width:100%;margin:6px 0;font:12px ui-monospace,monospace;color:var(--text);background:var(--field);border:1px solid var(--line);border-radius:8px;padding:8px}
+details{margin-top:10px}
+summary{cursor:pointer;color:var(--muted)}
+details p{margin:6px 0}
+.linkbtn[hidden],.opt[hidden]{display:none}
+#tray button{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#ghost{position:fixed;z-index:40;pointer-events:none;opacity:.85;width:max-content;transform:translate(-6px,-6px)}
+#ghost svg{width:auto;max-width:none}
+body.dragging,body.dragging *{user-select:none;-webkit-user-select:none;cursor:grabbing}
+.linkbtn{display:block;margin-top:6px;background:none;border:none;color:var(--muted);text-decoration:underline;padding:0;font-size:13px}
+#dlg{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:16px}
+#dlg[hidden],#toast[hidden]{display:none}
+.dlgbox{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px;max-width:420px;width:100%}
+.dlgbox p{margin:0 0 12px}
+#toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:70;background:var(--panel);border:1px solid var(--accent);border-radius:10px;padding:10px 14px;max-width:90vw;text-align:center}
+#resumeCard{border:1px solid var(--accent);border-radius:10px;padding:10px 12px;margin-bottom:14px}
+#resumeCard h2{margin-bottom:4px}
+</style>
+</head>
+<body>
+<main>
+<div class="top">
+  <h1>Orapa Mine <span class="muted" style="font-size:14px">à deux en ligne, ou seul · version <span id="ver"></span></span></h1>
+  <div class="topbtns">
+    <button id="btnTheme" aria-label="Thème : auto" title="Thème : auto"></button>
+    <button id="btnHome" hidden aria-label="Retour à l'accueil" title="Retour à l'accueil">Accueil</button>
+    <button id="btnHelp" aria-label="Aide : couleurs et formes" title="Aide : couleurs et formes">?</button>
+  </div>
+</div>
+<div id="dlg" hidden><div class="dlgbox" role="dialog" aria-modal="true"><p id="dlgText"></p><div class="row" style="margin:0"><button id="dlgCancel">Annuler</button><button id="dlgOk">OK</button></div></div></div>
+<div id="toast" hidden role="status"></div>
+<div id="helpOv" role="dialog" aria-modal="true" aria-labelledby="helpTitle">
+  <div id="helpBox">
+    <div class="row" style="justify-content:space-between;margin-top:0">
+      <h2 id="helpTitle" style="margin:0">Aide</h2>
+      <button id="helpClose" aria-label="Fermer">Fermer</button>
+    </div>
+    <div class="tabs" role="tablist">
+      <button id="tabColors" class="on" role="tab" aria-selected="true">Couleurs</button>
+      <button id="tabShapes" role="tab" aria-selected="false">Formes</button>
+    </div>
+    <div id="paneColors">
+      <p class="muted" style="margin:10px 0 0">La couleur annoncée en sortie dépend des gemmes que le rayon a touchées.</p>
+      <div id="helpTable"></div>
+      <ul id="helpNotes"></ul>
+    </div>
+    <div id="paneShapes" hidden>
+      <p class="muted" style="margin:10px 0 0">Les pièces de la boîte. Elles se posent droites, sommets sur les points de la grille, et se pivotent librement.</p>
+      <div id="helpShapes"></div>
+    </div>
+  </div>
+</div>
+
+<section id="lobby" class="card">
+  <div id="resumeCard" hidden>
+    <h2>Partie sauvegardée</h2>
+    <p id="resumeInfo" class="muted" style="margin:0 0 8px"></p>
+    <div class="row" style="margin:0"><button id="btnResume">Reprendre la partie</button><button id="btnDropSave">Supprimer la sauvegarde</button></div>
+  </div>
+  <div id="installBox" hidden>
+    <p id="installTxt" class="muted"></p>
+    <button id="btnInstall" hidden>Installer l'application</button>
+  </div>
+  <p>Créez une partie et donnez le code à l'autre joueur, ou rejoignez avec le code reçu.</p>
+  <div class="row"><button id="btnHost">Créer une partie</button></div>
+  <div class="row"><input id="codeIn" placeholder="CODE" maxlength="4" autocapitalize="characters" autocomplete="off"><button id="btnJoin">Rejoindre</button></div>
+  <p id="lobbyMsg" class="muted"></p>
+  <details>
+    <summary>Règles en bref</summary>
+    <p>Chaque joueur cache 5 gemmes (1 rouge, 1 jaune, 1 bleue, 2 blanches) dans une mine de 10 x 8 cases. Le but est de trouver la position, la forme et l'orientation de toutes les gemmes de l'adversaire.</p>
+    <p>À votre tour, une seule action : envoyer un rayon depuis un repère autour de la grille, numéro ou lettre (l'adversaire donne le repère de sortie et la couleur), demander la couleur d'une case, ou proposer votre solution complète (2 essais maximum, le second raté vous élimine).</p>
+    <p>Un rayon avance en ligne droite. Sur une face droite d'une gemme il repart en arrière, sur une face diagonale il tourne de 90 degrés. À chaque contact il prend la couleur de la gemme, et les couleurs se mélangent (bleu + rouge = violet, etc.). Le résultat ne change pas si la même couleur est touchée plusieurs fois.</p>
+  </details>
+  <details id="manual">
+    <summary>Connexion manuelle (sans serveur, si la connexion automatique échoue)</summary>
+    <p><strong>Créateur</strong></p>
+    <div class="row"><button id="mHostBtn">1. Créer l'invitation</button></div>
+    <textarea id="mOffer" readonly rows="3" placeholder="Invitation à envoyer à l'autre joueur"></textarea>
+    <textarea id="mAnsIn" rows="3" placeholder="2. Collez ici la réponse reçue"></textarea>
+    <div class="row"><button id="mHostEnd">3. Valider la réponse</button></div>
+    <p><strong>Invité</strong></p>
+    <textarea id="mOfferIn" rows="3" placeholder="Collez ici l'invitation reçue"></textarea>
+    <div class="row"><button id="mJoinBtn">Générer la réponse</button></div>
+    <textarea id="mAns" readonly rows="3" placeholder="Réponse à renvoyer au créateur"></textarea>
+  </details>
+  <div id="soloBox" style="margin-top:14px;border-top:1px solid var(--line);padding-top:12px">
+    <h2>Jouer seul</h2>
+    <p class="muted" style="margin:0 0 8px">L'ordinateur cache une mine et vous la cherchez avec les rayons et les questions. Votre score est le nombre d'actions utilisées (rayons et questions) : plus il est bas, mieux c'est.</p>
+    <label class="opt"><input type="checkbox" id="soloD"> <b>Diamant</b></label>
+    <label class="opt"><input type="checkbox" id="soloK"> <b>Corps noir</b></label>
+    <div class="row"><button id="btnSolo">Lancer une énigme</button></div>
+  </div>
+</section>
+
+<section id="game">
+  <div class="card"><strong id="status"></strong><span id="sub" class="muted"></span><button id="btnLink" class="linkbtn" hidden>Connexion en panne ? Se reconnecter</button></div>
+  <div class="card" id="reconCard" hidden>
+    <h2>Reconnexion</h2>
+    <p class="muted" style="margin:0 0 8px">La connexion est coupée. La partie est sauvegardée : refaites l'échange de codes, comme au début. Les messages en attente sont renvoyés automatiquement une fois reconnectés.</p>
+    <div id="reconHost">
+      <p style="margin:0"><strong>Vous avez créé la partie : commencez ici.</strong></p>
+      <div class="row"><button id="rcHostBtn">1. Créer l'invitation</button></div>
+      <textarea id="rcOffer" readonly rows="3" placeholder="Invitation à envoyer à l'autre joueur"></textarea>
+      <textarea id="rcAnsIn" rows="3" placeholder="2. Collez ici la réponse reçue"></textarea>
+      <div class="row"><button id="rcHostEnd">3. Valider la réponse</button></div>
+    </div>
+    <div id="reconGuest">
+      <p style="margin:0"><strong>Vous avez rejoint la partie : attendez l'invitation du créateur.</strong></p>
+      <textarea id="rcOfferIn" rows="3" placeholder="Collez ici l'invitation reçue"></textarea>
+      <div class="row"><button id="rcJoinBtn">Générer la réponse</button></div>
+      <textarea id="rcAns" readonly rows="3" placeholder="Réponse à renvoyer au créateur"></textarea>
+    </div>
+    <p id="rcMsg" class="muted" style="margin:4px 0 0"></p>
+  </div>
+  <div class="card" id="rulesCard" hidden>
+    <h2>Règles de la partie</h2>
+    <p class="muted" style="margin:0 0 8px">Une extension n'est retenue que si vous la cochez tous les deux. Les cases se verrouillent quand vous validez.</p>
+    <label class="opt"><input type="checkbox" id="extD"> <b>Diamant</b> <span class="muted">(gemme transparente : dévie le rayon sans changer sa couleur)</span></label>
+    <p class="muted" style="margin:0 0 8px 26px">Adversaire : <span id="oppD">non</span></p>
+    <label class="opt"><input type="checkbox" id="extK"> <b>Corps noir</b> <span class="muted">(absorbe totalement le rayon)</span></label>
+    <p class="muted" style="margin:0 0 8px 26px">Adversaire : <span id="oppK">non</span></p>
+    <div class="row"><button id="btnRules">Valider les règles</button></div>
+    <p id="rulesMsg" class="muted" style="margin:4px 0 0"></p>
+  </div>
+  <div class="card" id="setupCard" hidden>
+    <h2 id="setupTitle">Placez vos 5 gemmes</h2>
+    <p class="muted" style="margin:0 0 8px">Choisissez une gemme et pivotez-la (touche R, miroir avec M, ou les boutons), puis cliquez sur la case qui doit recevoir son coin haut gauche, ou glissez-la sur le plateau. Cliquez sur une gemme posée pour la reprendre. Sur téléphone, pendant le glissement, un second doigt peut appuyer sur Pivoter ou Miroir. Les gemmes ne doivent pas se toucher par une arête et chacune doit être touchée par au moins un rayon.</p>
+    <div class="row" id="tray"></div>
+    <div class="row">
+      <button id="btnRot">Pivoter</button><button id="btnMir">Miroir</button>
+      <button id="btnRand">Au hasard</button><button id="btnClear">Tout retirer</button>
+      <button id="btnReady">Prêt</button>
+    </div>
+    <p id="setupMsg" style="margin:4px 0 0"></p>
+  </div>
+  <div class="layout" id="layoutBox">
+    <div class="card">
+      <div id="playTools">
+      <div class="row" id="modes">
+        <button data-mode="note">Annoter</button>
+        <button data-mode="ray">Envoyer un rayon</button>
+        <button data-mode="ask">Question sur une case</button>
+        <button id="btnGuess">Proposer ma solution</button>
+      </div>
+      <p id="hint" class="muted" style="margin:4px 0 8px"></p>
+      <div class="row pal" id="palColors"></div>
+      <div class="row pal" id="palShapes"></div>
+      </div>
+      <div id="board" class="note-mode"></div>
+    </div>
+    <div>
+      <div class="card"><h2>Journal</h2><ol id="log"></ol></div>
+      <div class="card" id="optCard"><h2>Options</h2>
+        <label class="opt"><input type="checkbox" id="sndOn" checked> Son quand c'est à vous (et titre de l'onglet qui clignote)</label>
+        <label class="opt"><input type="checkbox" id="chkOn"> Vérifier mon hypothèse</label>
+        <p class="muted" style="margin:4px 0 0;font-size:13px">Rejoue vos rayons sur votre grille, les cases non annotées comptant comme vides. Une aide à la déduction : décochez-la pour jouer sans.</p>
+        <div id="chkOut"></div>
+      </div>
+      <div class="card" id="mineCard"><h2>Ma mine</h2><button id="btnMine">Afficher</button><div id="mine" hidden></div></div>
+      <div class="card" id="oppCard" hidden><h2>Mine de l'adversaire</h2><div id="opp"></div></div>
+      <button id="btnGiveUp" hidden>Abandonner</button>
+      <button id="btnNew" hidden>Revanche</button>
+    </div>
+  </div>
+</section>
+</main>
+
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script>
+// ==== LOGIC START
+const COLS=10, ROWS=8;
+const DR=[-1,0,1,0], DC=[0,1,0,-1];           // 0=N 1=E 2=S 3=W
+const KEYS='BRWY';
+const MIX={
+  '':['Transparente','#0b1220'],B:['Bleu','#2563eb'],R:['Rouge','#dc2626'],W:['Blanc','#f1f5f9'],Y:['Jaune','#eab308'],
+  BR:['Violet','#8b5cf6'],BW:['Bleu ciel','#7dd3fc'],BY:['Vert','#22c55e'],RW:['Rose','#f9a8d4'],RY:['Orange','#f97316'],WY:['Citron','#fef08a'],
+  BRW:['Violet clair','#c4b5fd'],BRY:['Noir','#111827'],BWY:['Vert clair','#86efac'],RWY:['Orange clair','#fdba74'],BRWY:['Gris','#9ca3af']
+};
+// Une case = {col, s, g} : s=-1 case pleine, s=0..3 demi-case triangulaire dont l'angle droit est en NE,SE,SW,NW.
+// Un triangle d'angle k a ses faces pleines sur les côtés k et (k+1)%4.
+// Formes relevées sur une photo de la boîte, sommets sur les points de la grille (unités = cases).
+const BASE=[
+  {cells:[[0,0,-1],[0,1,3],[1,0,3]]},                               // 0 triangle rectangle isocèle, côtés de 2 (aire 2)
+  {cells:[[0,0,1],[0,1,-1],[0,2,3]]},                               // 1 parallélogramme : base 2, hauteur 1, décalage 1 (aire 2)
+  {cells:[[0,1,1],[0,2,2],[1,0,1],[1,1,-1],[1,2,-1],[1,3,2]]},      // 2 grand triangle : hypoténuse 4, hauteur 2 (aire 4)
+  {cells:[[0,0,1],[0,1,2],[1,0,0],[1,1,3]]},                        // 3 losange : carré posé sur la pointe, diagonales de 2 (aire 2)
+  {cells:[[0,0,1],[0,1,2]]},                                        // 4 petit triangle : base 2, hauteur 1 (aire 1), gemme Diamant
+  {cells:[[0,0,-1],[0,1,-1]]}                                       // 5 deux carrés accolés (aire 2), Corps noir
+];
+// Boîte de base : [forme, couleur]. Extensions : Diamant (T, transparente) et Corps noir (K, absorbe le rayon).
+const BASE_GEMS=[[2,'B'],[1,'R'],[0,'Y'],[2,'W'],[3,'W']];
+const EXT_GEMS={diamond:[4,'T'],black:[5,'K']};
+let GEMS=BASE_GEMS.slice();
+const GEMNAME={B:'Bleu',R:'Rouge',W:'Blanc',Y:'Jaune',T:'Transparente',K:'Corps noir'};
+function setExtensions(ext){
+  GEMS=BASE_GEMS.slice();
+  if(ext.diamond) GEMS.push(EXT_GEMS.diamond);
+  if(ext.black) GEMS.push(EXT_GEMS.black);
+}
+
+const inG=(r,c)=>r>=0&&r<ROWS&&c>=0&&c<COLS;
+const rand=n=>Math.floor(Math.random()*n);
+
+function borderCell(n){
+  if(n<=COLS) return {r:0,c:n-1,side:0};
+  if(n<=COLS+ROWS) return {r:n-COLS-1,c:COLS-1,side:1};
+  if(n<=2*COLS+ROWS) return {r:ROWS-1,c:COLS-1-(n-COLS-ROWS-1),side:2};
+  return {r:ROWS-1-(n-2*COLS-ROWS-1),c:0,side:3};
+}
+function borderIndex(r,c,side){
+  if(side===0) return c+1;
+  if(side===1) return COLS+1+r;
+  if(side===2) return COLS+ROWS+1+(COLS-1-c);
+  return 2*COLS+ROWS+1+(ROWS-1-r);
+}
+const NBORDER=2*(COLS+ROWS);
+// Repères comme sur le plateau d'origine : haut 1-10, droite 11-18, bas I-R (gauche à droite), gauche A-H (haut en bas).
+// En interne les points restent numérotés de 1 à 36 dans le sens horaire : seul l'affichage change.
+const LET_BOTTOM='IJKLMNOPQR', LET_LEFT='ABCDEFGH';
+function lbl(n){
+  if(n<=COLS+ROWS) return String(n);
+  if(n<=2*COLS+ROWS) return LET_BOTTOM[2*COLS+ROWS-n];
+  return LET_LEFT[NBORDER-n];
+}
+
+function mixKey(set){return KEYS.split('').filter(k=>set.has(k)).join('');}
+
+function trace(grid,n){
+  // (r,c) = case que le rayon est sur le point d'entrer, d = sa direction.
+  const b=borderCell(n); let d=(b.side+2)%4, r=b.r, c=b.c;
+  const set=new Set(), gems=new Set();
+  for(let guard=0;guard<5000&&inG(r,c);guard++){
+    const cell=grid[r][c];
+    if(cell){
+      if(cell.s===4) return {exit:null,key:'',gems,unknown:true};   // case annotée sans forme connue : trajet indéterminé
+      gems.add(cell.g);
+      if(cell.col==='K') return {exit:null,key:'',gems,absorbed:true};   // corps noir : le rayon est absorbé
+      set.add(cell.col);   // la gemme transparente (T) dévie sans colorer : mixKey l'ignore
+      const e=(d+2)%4;
+      if(cell.s<0 || e===cell.s || e===(cell.s+1)%4) d=e;   // face pleine : le rayon repart d'où il vient
+      else d=(e===(cell.s+2)%4)?(cell.s+3)%4:(cell.s+2)%4;  // diagonale : virage de 90 degrés
+    }
+    r+=DR[d]; c+=DC[d];
+  }
+  return {exit:borderIndex(r-DR[d],c-DC[d],d),key:mixKey(set),gems};
+}
+
+function rot(a){const H=Math.max(...a.map(x=>x[0]))+1;return a.map(([r,c,k])=>[c,H-1-r,k<0?k:(k+1)%4]);}
+function mirror(a){const W=Math.max(...a.map(x=>x[1]))+1;return a.map(([r,c,k])=>[r,W-1-c,k<0?k:3-k]);}
+function norm(a){const mr=Math.min(...a.map(x=>x[0])),mc=Math.min(...a.map(x=>x[1]));return a.map(([r,c,k])=>[r-mr,c-mc,k]);}
+function variants(cells){
+  const out=[];
+  for(const start of [cells,mirror(cells)]){let a=start;for(let i=0;i<4;i++){out.push(norm(a));a=rot(a);}}
+  return out;
+}
+const gemSides=v=>v.s<0?[0,1,2,3]:[v.s,(v.s+1)%4];
+// Placement valide : dans la grille, sans chevauchement, et sans arête commune avec une autre gemme
+// (deux gemmes peuvent se toucher par un coin, ou un coin contre une arête).
+function fits(grid,abs,gi){
+  for(const [r,c] of abs){ if(!inG(r,c)||grid[r][c]) return false; }
+  for(const [r,c,k] of abs){
+    for(const d of gemSides({s:k})){
+      const nr=r+DR[d],nc=c+DC[d];
+      if(!inG(nr,nc)) continue;
+      const o=grid[nr][nc];
+      if(o&&o.g!==gi&&gemSides(o).includes((d+2)%4)) return false;
+    }
+  }
+  return true;
+}
+function buildGrid(placed){
+  const g=Array.from({length:ROWS},()=>Array(COLS).fill(null));
+  placed.forEach((p,gi)=>{if(p)p.forEach(([r,c,k])=>{g[r][c]={col:GEMS[gi][1],s:k,g:gi};});});
+  return g;
+}
+function placedFromGrid(grid){
+  const p=GEMS.map(()=>[]);
+  grid.forEach((row,r)=>row.forEach((v,c)=>{if(v)p[v.g].push([r,c,v.s]);}));
+  return p;
+}
+function symmetricWhites(grid){
+  const p=placedFromGrid(grid), w=p.filter((_,gi)=>GEMS[gi][1]==='W');
+  if(w.length!==2) return false;
+  const key=a=>a.map(x=>x.join(',')).sort().join(';');
+  const kb=key(w[1]);
+  const mv=w[0].map(([r,c,k])=>[r,COLS-1-c,k<0?k:3-k]);
+  const mh=w[0].map(([r,c,k])=>[ROWS-1-r,c,k<0?k:(5-k)%4]);
+  return key(mv)===kb||key(mh)===kb;
+}
+// Renvoie un message d'erreur, ou null si la mine est valide.
+function validateLayout(grid){
+  const seen=new Set();
+  for(let n=1;n<=NBORDER;n++) trace(grid,n).gems.forEach(g=>seen.add(g));
+  if(seen.size<GEMS.length) return 'Une gemme est complètement cachée : aucun rayon ne peut la toucher.';
+  if(symmetricWhites(grid)) return 'Les deux gemmes blanches ne peuvent pas être symétriques l\'une de l\'autre.';
+  return null;
+}
+function generate(){
+  const order=GEMS.map((_,i)=>i).sort((a,b)=>BASE[GEMS[b][0]].cells.length-BASE[GEMS[a][0]].cells.length);
+  for(let attempt=0;attempt<3000;attempt++){
+    const grid=Array.from({length:ROWS},()=>Array(COLS).fill(null));
+    let ok=true;
+    for(const gi of order){
+      const [bi,col]=GEMS[gi], vs=variants(BASE[bi].cells);
+      let placed=false;
+      for(let t=0;t<80&&!placed;t++){
+        const v=vs[rand(vs.length)];
+        const h=Math.max(...v.map(x=>x[0]))+1, w=Math.max(...v.map(x=>x[1]))+1;
+        const r0=rand(ROWS-h+1), c0=rand(COLS-w+1);
+        const abs=v.map(([r,c,k])=>[r+r0,c+c0,k]);
+        if(fits(grid,abs,gi)){abs.forEach(([r,c,k])=>{grid[r][c]={col,s:k,g:gi};});placed=true;}
+      }
+      if(!placed){ok=false;break;}
+    }
+    if(!ok) continue;
+    if(validateLayout(grid)) continue;
+    return grid;
+  }
+  throw new Error('generation impossible');
+}
+function serialize(grid){
+  const out=[];
+  for(let r=0;r<ROWS;r++)for(let c=0;c<COLS;c++){const v=grid[r][c];if(v&&v.col!=='x')out.push([r,c,v.col,v.s]);}
+  return out;
+}
+// ==== LOGIC END
+
+// ---------- Affichage ----------
+const CS=40, M=30;
+const COLCSS={B:'#2563eb',R:'#dc2626',W:'#f1f5f9',Y:'#eab308',T:'rgba(186,230,253,.3)',K:'#000'};
+// Remplissage et contour : les gemmes transparente et noire ont un contour clair pour rester visibles sur le fond sombre
+const OUTLINE={T:'#bae6fd',K:'#94a3b8'};
+const SHAPES=[[-1,'■'],[0,'◥'],[1,'◢'],[2,'◣'],[3,'◤'],[4,'●']];
+const lum=h=>{const n=parseInt(h.slice(1),16);return .3*(n>>16)+.59*((n>>8)&255)+.11*(n&255);};
+
+function cellShape(v,x,y,z=CS,ov){
+  if(v.col==='x') return `<path d="M${x+13} ${y+13}L${x+z-13} ${y+z-13}M${x+z-13} ${y+13}L${x+13} ${y+z-13}" stroke="#475569" stroke-width="2"/>`;
+  const f=ov||COLCSS[v.col], st=` stroke="${(!ov&&OUTLINE[v.col])||f}" stroke-width="1"`;
+  if(v.s===-1) return `<rect x="${x}" y="${y}" width="${z}" height="${z}" fill="${f}"${st}/>`;
+  if(v.s===4) return `<circle cx="${x+z/2}" cy="${y+z/2}" r="8" fill="${f}"${st}/>`;
+  const P=[[1,0],[1,1],[0,1],[0,0]], k=v.s;
+  const pts=[P[k],P[(k+3)%4],P[(k+1)%4]].map(([a,b])=>`${x+a*z},${y+b*z}`).join(' ');
+  return `<polygon points="${pts}" fill="${f}"${st}/>`;
+}
+function miniSVG(cells,col,z,bare){
+  const w=Math.max(...cells.map(x=>x[1]))+1, h=Math.max(...cells.map(x=>x[0]))+1;
+  return `<svg${bare?'':' class="mini"'} viewBox="0 0 ${w*z} ${h*z}" width="${w*z}" height="${h*z}" style="margin:0;max-width:none">`+
+    cells.map(([r,c,k])=>cellShape({col,s:k},c*z,r*z,z)).join('')+'</svg>';
+}
+function boardSVG(getCell,badges,interactive,overlay,owner){
+  const W=COLS*CS+2*M, H=ROWS*CS+2*M;
+  let s=`<svg class="bo-${owner==='guest'?'guest':'host'}" viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">`;
+  s+=`<rect class="bo-frame" width="${W}" height="${H}" rx="12"/>`;
+  s+=`<rect class="bo-in" x="${M}" y="${M}" width="${COLS*CS}" height="${ROWS*CS}"/>`;
+  for(let i=1;i<COLS;i++) s+=`<line class="bo-ln" x1="${M+i*CS}" y1="${M}" x2="${M+i*CS}" y2="${M+ROWS*CS}"/>`;
+  for(let i=1;i<ROWS;i++) s+=`<line class="bo-ln" x1="${M}" y1="${M+i*CS}" x2="${M+COLS*CS}" y2="${M+i*CS}"/>`;
+  for(let r=0;r<ROWS;r++)for(let c=0;c<COLS;c++){
+    const v=getCell(r,c); if(v) s+=cellShape(v,M+c*CS,M+r*CS);
+    if(interactive) s+=`<rect class="cell" data-r="${r}" data-c="${c}" x="${M+c*CS}" y="${M+r*CS}" width="${CS}" height="${CS}"/>`;
+  }
+  if(overlay){
+    s+='<g opacity=".6" pointer-events="none">';
+    overlay.cells.filter(([r,c])=>inG(r,c)).forEach(([r,c,k])=>{
+      s+=cellShape({col:overlay.col,s:k},M+c*CS,M+r*CS,CS,overlay.ok?null:'#ef4444');
+    });
+    s+='</g>';
+  }
+  for(let n=1;n<=NBORDER;n++){
+    const b=borderCell(n);
+    let cx=M+b.c*CS+CS/2, cy=M+b.r*CS+CS/2;
+    if(b.side===0) cy=M/2; else if(b.side===2) cy=H-M/2; else if(b.side===1) cx=W-M/2; else cx=M/2;
+    const bd=badges&&badges[n];
+    if(bd){
+      const fill=bd.abs?'#000000':MIX[bd.key][1], tc=lum(fill)>140?'#0f172a':'#fff';
+      const ring={ok:'#4ade80',ko:'#f87171',unk:'#94a3b8'}[bd.chk]||'#e2e8f0';
+      // style en ligne : la règle CSS .bd circle écraserait de simples attributs fill/stroke
+      // rayon absorbé : pastille noire au contour pointillé
+      s+=`<g class="bd" ${interactive?`data-n="${n}"`:''}><circle cx="${cx}" cy="${cy}" r="12" style="fill:${fill};stroke:${ring};stroke-width:${bd.chk?3:1};stroke-dasharray:${bd.abs&&!bd.chk?'3 2':'none'}"/><text x="${cx}" y="${cy}" style="fill:${tc};font-weight:700">${bd.letter}</text></g>`;
+    } else {
+      s+=`<g class="bd" ${interactive?`data-n="${n}"`:''}><circle cx="${cx}" cy="${cy}" r="12"/><text x="${cx}" y="${cy}">${lbl(n)}</text></g>`;
+    }
+  }
+  return s+'</svg>';
+}
+
+// ---------- État ----------
+const $=id=>document.getElementById(id);
+let peer=null, conn=null, role=null;
+const other=r=>r==='host'?'guest':'host';
+const G={layout:null,notes:null,rays:[],log:[],turn:null,waiting:false,over:false,winner:null,
+  attempts:2,oppAttempts:2,mode:'note',sel:{col:'B',s:-1},oppLayout:null,showMine:false,reveal:false,
+  phase:'rules',placed:GEMS.map(()=>null),selG:null,cur:null,hover:null,ready:false,oppReady:false,setupMsg:'',
+  asks:[],chk:{},myRematch:false,oppRematch:false,prevMine:false,prevOver:false,
+  myExt:{diamond:false,black:false},oppExt:{diamond:false,black:false},ext:{diamond:false,black:false},
+  rulesOk:false,oppRulesOk:false,helloOk:false,
+  // messagerie fiable et reprise (voir plus bas)
+  gid:null,met:false,seqOut:0,lastRecv:0,outbox:[],online:false,lost:false,
+  // mode solo : mine cachée par l'ordinateur, score = nombre d'actions
+  solo:false,hidden:null,actions:0};
+
+function newGame(){
+  G.notes=Array.from({length:ROWS},()=>Array(COLS).fill(null));
+}
+// Numéro de version échangé à la connexion : évite de jouer avec deux fichiers différents.
+const VERSION='save-1';
+// Arrêt définitif de cette connexion (la sauvegarde n'est plus modifiée : G.lost bloque save()).
+function fatal(title,text){
+  G.lost=true; G.over=true;
+  $('status').textContent=title; $('sub').textContent=text;
+  ['rulesCard','setupCard','optCard','mineCard','oppCard','reconCard'].forEach(i=>{$(i).hidden=true;});
+  $('layoutBox').style.display='none'; $('btnNew').hidden=true; $('btnLink').hidden=true;
+}
+function versionMismatch(v){
+  fatal('Versions différentes',`Vous utilisez la version ${VERSION}, l'adversaire ${v?('la version '+v):'une version plus ancienne'}. Rechargez les deux pages avec le même fichier.`);
+}
+function gameMismatch(){
+  fatal('Ce n\'est pas la même partie',"Vous et l'adversaire ne reprenez pas la même partie (l'un de vous a une sauvegarde différente, ou aucune). Rechargez la page : reprenez la bonne sauvegarde, ou supprimez-la et recommencez une partie des deux côtés.");
+}
+// Vote sur les extensions : une extension n'est retenue que si les deux joueurs l'ont cochée.
+function tryRules(){
+  if(!(G.rulesOk&&G.oppRulesOk)||G.phase!=='rules') return;
+  const act={diamond:G.myExt.diamond&&G.oppExt.diamond, black:G.myExt.black&&G.oppExt.black};
+  G.ext=act; setExtensions(act);
+  G.placed=GEMS.map(()=>null); G.selG=null; G.cur=null; G.hover=null; G.ready=false; G.oppReady=false; G.setupMsg='';
+  if((G.sel.col==='T'&&!act.diamond)||(G.sel.col==='K'&&!act.black)) G.sel={col:'B',s:-1};
+  G.phase='setup';
+  buildPalette();
+}
+// Revanche : les deux joueurs doivent la demander, la connexion est conservée.
+function tryRematch(){
+  if(!(G.myRematch&&G.oppRematch)) return;
+  Object.assign(G,{layout:null,rays:[],asks:[],log:[],turn:null,waiting:false,over:false,winner:null,
+    attempts:2,oppAttempts:2,mode:'note',oppLayout:null,showMine:false,reveal:false,
+    phase:'rules',rulesOk:false,oppRulesOk:false,   // les choix d'extensions précédents restent cochés
+    placed:GEMS.map(()=>null),selG:null,cur:null,hover:null,ready:false,oppReady:false,setupMsg:'',
+    chk:{},myRematch:false,oppRematch:false,prevMine:false,prevOver:false});
+  newGame();
+}
+function maybeStart(){
+  if(role==='host'&&G.ready&&G.oppReady&&G.phase==='setup'){
+    const first=Math.random()<.5?'host':'guest';
+    G.turn=first; G.phase='play'; post({t:'start',first});
+  }
+}
+const myTurn=()=>G.turn===role&&!G.over&&!G.waiting&&G.online;
+function addLog(t){G.log.unshift(t);}
+
+// ---------- Messagerie fiable ----------
+// Chaque message de jeu porte un numéro (q) et l'acquittement du dernier message reçu (a).
+// État, boîte d'envoi et compteurs sont sauvegardés AVANT tout envoi : après une coupure ou un
+// rechargement, les messages non acquittés sont renvoyés et ceux déjà traités sont ignorés,
+// donc chaque coup est appliqué une seule fois (important pour les essais de solution).
+let helloSent=false, sentUpTo=Infinity;
+let connMet=false, connFresh=true;   // état de la partie au moment où la connexion démarre (ne bouge pas pendant la poignée de main)
+const makeGid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+function post(p){ G.outbox.push({q:++G.seqOut,p}); }       // mis en file, envoyé par commit()
+function pruneOutbox(a){ G.outbox=G.outbox.filter(e=>e.q>a); }
+function flush(){
+  if(G.lost||!(conn&&conn.open&&G.online&&helloSent&&G.helloOk)) return;
+  for(const e of G.outbox){
+    if(e.q<=sentUpTo) continue;
+    try{ conn.send({q:e.q,a:G.lastRecv,p:e.p}); sentUpTo=e.q; }catch(err){ console.error(err); return; }
+  }
+}
+function commit(){ save(); flush(); }
+function control(m){ if(conn&&conn.open){ try{conn.send(m);}catch(e){console.error(e);} } }
+function sendHello(re){
+  control({c:'hello',v:VERSION,gid:G.gid,fresh:connFresh,recv:G.lastRecv,re:!!re});
+  helloSent=true;
+}
+
+// ---------- Réseau ----------
+function attach(c){
+  if(conn&&conn!==c){ const old=conn; conn=null; try{old.close&&old.close();}catch(e){} }
+  conn=c; G.helloOk=false; G.online=false; helloSent=false; sentUpTo=Infinity;
+  connMet=G.met; connFresh=!G.met;
+  let opened=false;   // l'événement open peut arriver deux fois (canal déjà ouvert + onopen)
+  const early=[];     // messages reçus avant notre propre ouverture : traités après l'envoi de notre bonjour
+  c.on('open',()=>{
+    if(conn!==c||opened) return;
+    opened=true; G.online=true;
+    if(role==='host'&&!G.gid) G.gid=makeGid();
+    if(!G.notes) newGame();
+    $('lobby').style.display='none'; $('game').style.display='block';
+    ['rcOffer','rcAnsIn','rcOfferIn','rcAns'].forEach(i=>{$(i).value='';}); $('rcMsg').textContent='';
+    sendHello();
+    early.splice(0).forEach(onIncoming);
+    flush();
+    // Le premier bonjour peut se perdre au démarrage du canal : on le réémet chaque seconde tant que rien n'est reçu.
+    let tries=0;
+    const t=setInterval(()=>{ if(conn!==c||!G.online||G.lost||G.helloOk||++tries>12){ clearInterval(t); return; } sendHello(true); },1000);
+    setTimeout(()=>{ if(conn===c&&G.online&&!G.helloOk&&!G.lost) versionMismatch(null); },10000);
+    render();
+  });
+  c.on('data',m=>{ if(conn!==c) return; if(!opened) early.push(m); else onIncoming(m); });
+  c.on('close',()=>{ if(conn===c) onClose(); });
+}
+function onClose(){
+  G.online=false; G.helloOk=false; helloSent=false; sentUpTo=Infinity;
+  if(!G.lost) render();
+}
+// Bouton « Se reconnecter » : coupe la connexion locale (utile si elle est morte sans que le navigateur le voie).
+function forceReconnect(){
+  if(conn){ const old=conn; conn=null; try{old.close&&old.close();}catch(e){} }
+  onClose();
+}
+function revealMine(){ post({t:'reveal',cells:serialize(G.layout)}); G.reveal=true; }
+
+function handleControl(m){
+  if(m.c==='err'){ G.waiting=false; $('sub').textContent="Erreur chez l'adversaire : "+m.msg+" (rechargez les deux pages)"; return; }
+  if(m.c!=='hello') return;
+  if(m.v!==VERSION){ versionMismatch(m.v); return; }
+  if(G.gid&&m.gid&&G.gid!==m.gid){ gameMismatch(); return; }
+  if(!G.gid){
+    if(m.gid&&m.fresh) G.gid=m.gid;               // l'invité adopte l'identifiant de partie du créateur
+    else if(m.gid){ gameMismatch(); return; }     // l'adversaire reprend une partie que nous n'avons pas
+  } else if(!m.gid&&connMet){ gameMismatch(); return; }   // l'adversaire repart de zéro alors que nous avons déjà joué ensemble
+  G.helloOk=true; G.met=true;
+  pruneOutbox(m.recv|0); sentUpTo=m.recv|0;       // on renvoie tout ce que l'adversaire n'a pas encore traité
+  if(m.re&&helloSent) sendHello();                // l'adversaire n'a pas reçu notre bonjour : on le renvoie
+  flush(); render();
+}
+function onIncoming(m){
+  if(!m) return;
+  if(m.c){ handleControl(m); return; }
+  if(m.t){ if(m.t==='hello') versionMismatch(m.v); return; }   // ancien format : fichier d'une autre version
+  if(typeof m.q!=='number'||G.lost) return;
+  pruneOutbox(m.a|0);
+  if(m.q<=G.lastRecv) return;                     // déjà traité (renvoi après coupure)
+  if(m.q!==G.lastRecv+1){ sendHello(); return; }  // trou : on redemande un renvoi
+  G.lastRecv=m.q;
+  try{handleMsg(m.p);}
+  catch(e){
+    console.error(e);
+    $('sub').textContent='Erreur interne : '+e.message;
+    control({c:'err',msg:String(e.message)});
+  }
+  commit();
+}
+function handleMsg(m){
+  switch(m.t){
+    case 'rules': G.oppExt={diamond:!!(m.ext&&m.ext.diamond),black:!!(m.ext&&m.ext.black)}; break;
+    case 'rulesOk': G.oppRulesOk=true; tryRules(); break;
+    case 'ready': G.oppReady=true; maybeStart(); break;
+    case 'start': G.turn=m.first; G.phase='play'; break;
+    case 'ray': {
+      const res=trace(G.layout,m.n);
+      post({t:'rayRes',n:m.n,exit:res.exit,key:res.key,abs:!!res.absorbed});
+      addLog(`Adversaire : rayon ${lbl(m.n)}`); G.turn=role; break;
+    }
+    case 'rayRes':
+      G.rays.push({n:m.n,exit:m.exit,key:m.key,abs:!!m.abs});
+      addLog(m.abs?`Rayon ${lbl(m.n)} : absorbé`:`Rayon ${lbl(m.n)} : sortie ${lbl(m.exit)}, ${MIX[m.key][0]}`); endMyAction(); break;
+    case 'ask': {
+      const v=G.layout[m.r][m.c];
+      post({t:'askRes',r:m.r,c:m.c,col:v?v.col:''});
+      addLog(`Adversaire : question sur ${cellName(m.r,m.c)}`); G.turn=role; break;
+    }
+    case 'rematch': G.oppRematch=true; tryRematch(); break;
+    case 'askRes': {
+      G.asks.push({r:m.r,c:m.c,col:m.col});
+      addLog(`Case ${cellName(m.r,m.c)} : ${m.col?GEMNAME[m.col]:'vide'}`);
+      if(!G.notes[m.r][m.c]) G.notes[m.r][m.c]=m.col?{col:m.col,s:4}:{col:'x',s:-1};
+      endMyAction(); break;
+    }
+    case 'guess': {
+      const mine=new Set(serialize(G.layout).map(x=>x.join(',')));
+      const ok=m.cells.length===mine.size&&m.cells.every(x=>mine.has(x.join(',')));
+      G.oppAttempts--;
+      const out=!ok&&G.oppAttempts<=0;
+      post({t:'guessRes',ok,out});
+      if(ok||out){G.over=true;G.winner=ok?other(role):role;revealMine();}
+      else{addLog('Adversaire : solution proposée, fausse'); G.turn=role;}
+      break;
+    }
+    case 'guessRes':
+      if(m.ok){G.over=true;G.winner=role;revealMine();}
+      else{
+        G.attempts--;
+        if(m.out){G.over=true;G.winner=other(role);revealMine();}
+        else{addLog(`Solution fausse (essais restants : ${G.attempts})`);endMyAction();}
+      }
+      break;
+    case 'reveal': G.oppLayout=m.cells; break;
+  }
+  render();
+}
+function endMyAction(){G.waiting=false;G.turn=other(role);G.mode='note';}
+function cellName(r,c){return String.fromCharCode(65+c)+(r+1);}
+
+// ---------- Messages et confirmations dans la page ----------
+// Les fenêtres alert/confirm du navigateur sont bloquées sur certains téléphones (elles répondent « non » sans rien afficher).
+let toastTimer=null;
+function showToast(t){
+  const el=$('toast'); el.textContent=t; el.hidden=false;
+  clearTimeout(toastTimer); toastTimer=setTimeout(()=>{el.hidden=true;},5000);
+}
+function askConfirm(text,okLabel){
+  return new Promise(res=>{
+    const d=$('dlg'); $('dlgText').textContent=text; $('dlgOk').textContent=okLabel||'OK'; d.hidden=false;
+    const done=v=>{ d.hidden=true; $('dlgOk').onclick=$('dlgCancel').onclick=null; document.removeEventListener('keydown',key); res(v); };
+    const key=e=>{ if(e.key==='Escape') done(false); };
+    document.addEventListener('keydown',key);
+    $('dlgOk').onclick=()=>done(true); $('dlgCancel').onclick=()=>done(false);
+    $('dlgCancel').focus();
+  });
+}
+
+// ---------- Actions ----------
+function doRay(n){
+  if(!myTurn()) return;
+  if(G.rays.some(x=>x.n===n||x.exit===n)){showToast('Ce point a déjà été utilisé.');return;}
+  if(G.solo){ soloRay(n); return; }
+  G.waiting=true; post({t:'ray',n}); render(); commit();
+}
+function doAsk(r,c){
+  if(!myTurn()) return;
+  if(G.solo){ soloAsk(r,c); return; }
+  G.waiting=true; post({t:'ask',r,c}); render(); commit();
+}
+async function doGuess(){
+  if(!myTurn()) return;
+  const cells=[];
+  for(let r=0;r<ROWS;r++)for(let c=0;c<COLS;c++){
+    const v=G.notes[r][c];
+    if(v&&v.col!=='x'){
+      if(v.s===4){showToast(`La case ${cellName(r,c)} a une forme inconnue (point). Précisez sa forme avant de proposer.`);return;}
+      cells.push([r,c,v.col,v.s]);
+    }
+  }
+  if(cells.length===0){showToast('Votre grille est vide.');return;}
+  if(!(await askConfirm(`Proposer cette solution ? Essais restants : ${G.attempts}. Un second échec vous élimine.`,'Proposer'))) return;
+  if(!myTurn()) return;   // la situation a pu changer pendant la confirmation
+  if(G.solo){ soloGuess(cells); return; }
+  G.waiting=true; post({t:'guess',cells}); render(); commit();
+}
+function paint(r,c){
+  const cur=G.notes[r][c], sel=G.sel;
+  if(sel.col===''){G.notes[r][c]=null;}
+  else if(cur&&cur.col===sel.col&&cur.s===(sel.col==='x'?-1:sel.s)) G.notes[r][c]=null;
+  else G.notes[r][c]={col:sel.col,s:sel.col==='x'?-1:sel.s};
+}
+
+
+// ---------- Mode solo : énigme contre une mine tirée par l'ordinateur ----------
+// Même plateau et mêmes outils qu'en partie à deux, mais les réponses sont calculées sur place :
+// pas de tour, pas de connexion. Le score est le nombre d'actions (rayons et questions).
+let _soloGrid=null, _soloSrc=null;
+function soloGrid(){
+  if(_soloSrc!==G.hidden){
+    const g=Array.from({length:ROWS},()=>Array(COLS).fill(null));
+    G.hidden.forEach(([r,c,col,s])=>{g[r][c]={col,s,g:0};});
+    _soloGrid=g; _soloSrc=G.hidden;
+  }
+  return _soloGrid;
+}
+function startSolo(ext){
+  role='host';
+  ext={diamond:!!ext.diamond,black:!!ext.black};
+  setExtensions(ext);
+  const grid=generate();
+  Object.assign(G,{layout:null,rays:[],asks:[],log:[],turn:'host',waiting:false,over:false,winner:null,
+    attempts:2,oppAttempts:2,mode:'ray',oppLayout:null,showMine:false,reveal:false,phase:'play',
+    placed:GEMS.map(()=>null),selG:null,cur:null,hover:null,ready:true,oppReady:true,setupMsg:'',
+    chk:{},myRematch:false,oppRematch:false,prevMine:false,prevOver:false,sel:{col:'B',s:-1},
+    myExt:Object.assign({},ext),oppExt:Object.assign({},ext),ext:Object.assign({},ext),rulesOk:true,oppRulesOk:true,
+    gid:makeGid(),met:true,seqOut:0,lastRecv:0,outbox:[],online:true,lost:false,helloOk:true,
+    solo:true,hidden:serialize(grid),actions:0});
+  newGame();
+  $('lobby').style.display='none'; $('game').style.display='block';
+  buildPalette(); render();
+}
+function soloReveal(){ G.oppLayout=G.hidden.map(x=>x.slice()); G.reveal=true; }
+function soloRay(n){
+  const res=trace(soloGrid(),n);
+  G.rays.push({n,exit:res.exit,key:res.key,abs:!!res.absorbed});
+  addLog(res.absorbed?`Rayon ${lbl(n)} : absorbé`:`Rayon ${lbl(n)} : sortie ${lbl(res.exit)}, ${MIX[res.key][0]}`);
+  G.actions++; render();
+}
+function soloAsk(r,c){
+  if(G.asks.some(a=>a.r===r&&a.c===c)){ showToast('Vous avez déjà posé cette question.'); return; }
+  const v=soloGrid()[r][c], col=v?v.col:'';
+  G.asks.push({r,c,col});
+  addLog(`Case ${cellName(r,c)} : ${col?GEMNAME[col]:'vide'}`);
+  if(!G.notes[r][c]) G.notes[r][c]=col?{col,s:4}:{col:'x',s:-1};
+  G.actions++; render();
+}
+function soloGuess(cells){
+  const mine=new Set(G.hidden.map(x=>x.join(',')));
+  const ok=cells.length===mine.size&&cells.every(x=>mine.has(x.join(',')));
+  G.attempts--;
+  if(ok){ G.over=true; G.winner=role; addLog('Solution exacte !'); soloReveal(); }
+  else if(G.attempts<=0){ G.over=true; G.winner=null; addLog('Solution fausse : plus d\'essais'); soloReveal(); }
+  else addLog(`Solution fausse (essais restants : ${G.attempts})`);
+  render();
+}
+$('btnSolo').onclick=async()=>{
+  if(!(await okToStartNew())) return;
+  try{ startSolo({diamond:$('soloD').checked,black:$('soloK').checked}); }
+  catch(e){ lobbyMsg('Impossible de tirer une mine : '+e.message); }
+};
+$('btnGiveUp').onclick=async()=>{
+  if(!G.solo||G.over) return;
+  if(!(await askConfirm('Abandonner cette énigme et voir la mine cachée ?','Abandonner'))) return;
+  if(G.over) return;
+  G.over=true; G.winner='abandon'; addLog('Abandon'); soloReveal(); render();
+};
+
+// ---------- Rendu ----------
+function badges(){
+  const b={};
+  G.rays.forEach((x,i)=>{
+    const letter=String.fromCharCode(97+i%26), chk=G.chk[i];
+    b[x.n]={letter,key:x.key,chk,abs:x.abs};
+    if(!x.abs) b[x.exit]={letter,key:x.key,chk};   // un rayon absorbé n'a pas de point de sortie
+  });
+  return b;
+}
+// Aide à la déduction : rejoue chaque rayon et chaque question sur la grille d'annotations.
+// Cases non annotées ou marquées "vide" = vides. Une case à forme inconnue (point) rend le trajet indéterminé.
+function computeCheck(){
+  const out=$('chkOut'), st={};
+  if(!$('chkOn').checked){ out.innerHTML=''; return st; }
+  const grid=Array.from({length:ROWS},()=>Array(COLS).fill(null));
+  for(let r=0;r<ROWS;r++)for(let c=0;c<COLS;c++){
+    const v=G.notes[r][c];
+    if(v&&v.col!=='x') grid[r][c]={col:v.col,s:v.s,g:-1};
+  }
+  const rows=[]; let ok=0, ko=0, unk=0;
+  const icon={ok:'✓',ko:'✗',unk:'?'};
+  const name=k=>MIX[k][0];
+  const res=(abs,exit,key)=>abs?'absorbé':`${lbl(exit)}, ${name(key)}`;
+  G.rays.forEach((x,i)=>{
+    const t=trace(grid,x.n);
+    let s,txt='';
+    if(t.unknown){ s='unk'; txt=' (forme inconnue sur le trajet)'; }
+    else if(!!t.absorbed===!!x.abs&&(x.abs||(t.exit===x.exit&&t.key===x.key))) s='ok';
+    else { s='ko'; txt=` (votre grille donne ${res(t.absorbed,t.exit,t.key)})`; }
+    st[i]=s; if(s==='ok')ok++; else if(s==='ko')ko++; else unk++;
+    rows.push(`<li class="${s}">${icon[s]} <b>${String.fromCharCode(97+i%26)}</b> : ${lbl(x.n)} → ${res(x.abs,x.exit,x.key)}${txt}</li>`);
+  });
+  G.asks.forEach(a=>{
+    const v=G.notes[a.r][a.c], mine=(v&&v.col!=='x')?v.col:'';
+    const s=mine===a.col?'ok':'ko';
+    if(s==='ok')ok++; else ko++;
+    rows.push(`<li class="${s}">${icon[s]} Case ${cellName(a.r,a.c)} : ${a.col?GEMNAME[a.col]:'vide'}${s==='ko'?` (votre grille indique ${mine?GEMNAME[mine]:'vide'})`:''}</li>`);
+  });
+  const total=ok+ko;
+  out.innerHTML=total+unk===0?'<span class="muted">Aucune observation pour le moment.</span>'
+    :`<div>${ok} observation${ok>1?'s':''} sur ${total} expliquée${ok>1?'s':''} par votre grille${unk?`, ${unk} indéterminée${unk>1?'s':''}`:''}.</div><ul style="list-style:none;padding-left:0">${rows.join('')}</ul>`;
+  return st;
+}
+// ---------- Notification de tour : son et titre de l'onglet ----------
+const BASE_TITLE=document.title;
+let actx=null, flashTimer=null;
+function ensureAudio(){
+  try{
+    if(!actx) actx=new (window.AudioContext||window.webkitAudioContext)();
+    if(actx.state==='suspended') actx.resume().catch(()=>{});
+  }catch(e){}
+}
+function beep(){
+  if(!actx||actx.state!=='running'||!$('sndOn').checked) return;
+  const t0=actx.currentTime;
+  [[660,0],[880,.16]].forEach(([f,dt])=>{
+    const o=actx.createOscillator(), g=actx.createGain();
+    o.type='sine'; o.frequency.value=f;
+    g.gain.setValueAtTime(0,t0+dt); g.gain.linearRampToValueAtTime(.18,t0+dt+.02); g.gain.exponentialRampToValueAtTime(.001,t0+dt+.22);
+    o.connect(g); g.connect(actx.destination); o.start(t0+dt); o.stop(t0+dt+.25);
+  });
+}
+function stopFlash(){
+  if(flashTimer){clearInterval(flashTimer);flashTimer=null;}
+  document.title=BASE_TITLE;
+}
+function notify(msg){
+  beep();
+  if(!$('sndOn').checked||!document.hidden) return;
+  stopFlash();
+  let on=true; document.title=msg;
+  flashTimer=setInterval(()=>{on=!on;document.title=on?msg:BASE_TITLE;},900);
+}
+document.addEventListener('click',ensureAudio);
+document.addEventListener('keydown',ensureAudio);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)stopFlash();});
+window.addEventListener('focus',stopFlash);
+// ---------- Placement ----------
+const curGrid=()=>buildGrid(G.placed);
+function setupBoard(){
+  const grid=curGrid();
+  let overlay=null;
+  if(G.selG!==null&&G.hover&&!G.ready){
+    const abs=G.cur.map(([r,c,k])=>[r+G.hover.r,c+G.hover.c,k]);
+    overlay={cells:abs,col:GEMS[G.selG][1],ok:fits(grid,abs,G.selG)};
+  }
+  $('board').innerHTML=boardSVG((r,c)=>grid[r][c],null,true,overlay,role);
+  // pièce en main : le glissement sur le plateau ne doit pas faire défiler la page
+  $('board').style.touchAction=(G.selG!==null&&!G.ready&&G.phase==='setup')?'none':'';
+}
+function renderRules(){
+  $('rulesCard').hidden=false; $('setupCard').hidden=true; $('optCard').hidden=true;
+  $('mineCard').hidden=true; $('oppCard').hidden=true; $('btnNew').hidden=true;
+  $('layoutBox').style.display='none';
+  $('extD').checked=G.myExt.diamond; $('extK').checked=G.myExt.black;
+  $('extD').disabled=G.rulesOk; $('extK').disabled=G.rulesOk;
+  $('oppD').textContent=G.oppExt.diamond?'oui':'non'; $('oppK').textContent=G.oppExt.black?'oui':'non';
+  $('btnRules').disabled=G.rulesOk;
+  $('status').textContent=G.rulesOk?"En attente de l'adversaire…":'Choisissez les règles';
+  $('sub').textContent=G.rulesOk?'Vos choix sont validés.':(G.oppRulesOk?"L'adversaire a validé ses règles.":'');
+  const kept=[G.myExt.diamond&&G.oppExt.diamond&&'Diamant',G.myExt.black&&G.oppExt.black&&'Corps noir'].filter(Boolean);
+  $('rulesMsg').textContent=`Extensions retenues pour l'instant : ${kept.length?kept.join(', '):'aucune (règles de base)'}.`;
+}
+function renderSetup(){
+  $('setupCard').hidden=false; $('playTools').hidden=true; $('mineCard').hidden=true;
+  $('setupTitle').textContent=`Placez vos ${GEMS.length} gemmes`;
+  $('optCard').hidden=true; $('oppCard').hidden=true; $('btnNew').hidden=true;
+  $('tray').innerHTML=GEMS.map(([bi,col],gi)=>{
+    const placed=!!G.placed[gi], sel=G.selG===gi;
+    const cells=sel?G.cur:BASE[bi].cells;
+    return `<button data-g="${gi}" class="${sel?'on':''}" style="${placed?'opacity:.35;':''}padding:6px" ${G.ready?'disabled':''}>${miniSVG(cells,col,18)}</button>`;
+  }).join('');
+  const all=G.placed.every(Boolean);
+  $('btnReady').disabled=G.ready||!all;
+  ['btnRot','btnMir'].forEach(i=>$(i).disabled=G.ready||G.selG===null);
+  ['btnRand','btnClear'].forEach(i=>$(i).disabled=G.ready);
+  $('setupMsg').textContent=G.setupMsg;
+  $('setupMsg').style.color=G.setupMsg?'var(--err)':'';
+  $('hint').textContent='';
+  $('board').className='note-mode';
+  setupBoard();
+  $('log').innerHTML='';
+}
+function pickGem(gi){
+  if(G.ready) return;
+  if(G.selG===gi){G.selG=null;G.cur=null;return;}
+  if(G.placed[gi]){
+    const p=G.placed[gi], mr=Math.min(...p.map(x=>x[0])), mc=Math.min(...p.map(x=>x[1]));
+    G.cur=p.map(([r,c,k])=>[r-mr,c-mc,k]); G.placed[gi]=null;
+  } else G.cur=BASE[GEMS[gi][0]].cells.map(x=>x.slice());
+  G.selG=gi; G.setupMsg='';
+}
+function transformCur(fn){ if(G.selG===null) return; G.cur=norm(fn(G.cur)); render(); if(drag&&drag.started) refreshGhost(); }
+function setupClick(r,c){
+  if(G.ready) return;
+  if(G.selG===null){
+    const v=curGrid()[r][c];
+    if(v) pickGem(v.g);
+    return;
+  }
+  tryPlace(r,c);
+}
+function tryPlace(r,c){
+  const abs=G.cur.map(([rr,cc,k])=>[rr+r,cc+c,k]);
+  if(fits(curGrid(),abs,G.selG)){G.placed[G.selG]=abs;G.selG=null;G.cur=null;G.setupMsg='';return true;}
+  G.setupMsg='Emplacement impossible : hors de la grille, sur une autre gemme, ou arête contre arête.';
+  return false;
+}
+function markReady(){
+  if(!G.placed.every(Boolean)||G.ready) return;
+  const grid=curGrid(), err=validateLayout(grid);
+  if(err){G.setupMsg=err;render();return;}
+  G.layout=grid; G.ready=true; G.setupMsg='';
+  post({t:'ready'}); maybeStart(); render(); commit();
+}
+
+function renderView(){
+  if(!G.notes) return;
+  const st=$('status'), sub=$('sub');
+  if(G.lost){return;}
+  if(G.phase==='rules'){ renderRules(); return; }
+  $('rulesCard').hidden=true; $('layoutBox').style.display='';
+  const extNames=[G.ext.diamond&&'Diamant',G.ext.black&&'Corps noir'].filter(Boolean);
+  const recap=extNames.length?`Extensions : ${extNames.join(', ')}.`:'Règles de base.';
+  if(G.phase==='setup'){
+    st.textContent=G.ready?"En attente de l'autre joueur…":`Placez vos ${GEMS.length} gemmes`;
+    sub.textContent=(G.ready?'Votre mine est enregistrée.':(G.oppReady?"L'adversaire est prêt.":''))+' '+recap;
+    renderSetup(); return;
+  }
+  $('setupCard').hidden=true; $('playTools').hidden=false; $('mineCard').hidden=!!G.solo; $('optCard').hidden=false;
+  if(G.solo){
+    if(G.over&&G.winner===role){ st.textContent='Mine trouvée !'; sub.textContent=`Score : ${G.actions} action${G.actions>1?'s':''} (rayons et questions). Essais de solution utilisés : ${2-G.attempts}.`; }
+    else if(G.over&&G.winner==='abandon'){ st.textContent='Abandon'; sub.textContent='Voici la mine cachée.'; }
+    else if(G.over){ st.textContent='Perdu'; sub.textContent='Les deux essais de solution sont utilisés. Voici la mine cachée.'; }
+    else { st.textContent='Énigme en solo'; sub.textContent=`Actions : ${G.actions}. Essais de solution restants : ${G.attempts}.`; }
+  } else if(G.over){
+    st.textContent=G.winner===role?'Victoire !':'Défaite';
+    sub.textContent=G.winner===role?'Vous avez trouvé la mine adverse.':'Votre adversaire a gagné.';
+    if(G.oppRematch&&!G.myRematch) sub.textContent+=" L'adversaire propose une revanche.";
+  } else if(G.waiting){ st.textContent='Réponse en attente…'; sub.textContent=''; }
+  else if(G.turn===role){ st.textContent='À vous de jouer'; sub.textContent=`Essais de solution restants : ${G.attempts}`; }
+  else { st.textContent="Tour de l'adversaire"; sub.textContent='Vous pouvez annoter votre grille en attendant.'; }
+  if(!G.over&&extNames.length) sub.textContent+=` ${recap}`;
+
+  if(!myTurn()&&G.mode!=='note') G.mode='note';
+  document.querySelectorAll('#modes [data-mode]').forEach(b=>{
+    const m=b.dataset.mode; b.classList.toggle('on',G.mode===m); b.disabled=m!=='note'&&!myTurn();
+  });
+  $('btnGuess').disabled=!myTurn();
+  $('hint').textContent={note:'Choisissez une couleur et une forme, puis cliquez sur une case pour la marquer. Un second clic identique l\'efface.',
+    ray:'Cliquez sur un repère (numéro ou lettre) autour de la grille pour y envoyer le rayon.',
+    ask:'Cliquez sur la case dont vous voulez connaître la couleur.'}[G.mode];
+
+  G.chk=computeCheck();
+  const bd=$('board'); bd.className=G.mode+'-mode';
+  bd.innerHTML=boardSVG((r,c)=>G.notes[r][c],badges(),true,null,G.solo?'host':other(role));
+
+  $('log').innerHTML=G.log.map(t=>`<li>${t.replace(/[&<>]/g,'')}</li>`).join('');
+  $('mine').hidden=!G.showMine; $('btnMine').textContent=G.showMine?'Masquer':'Afficher';
+  if(G.showMine&&G.layout) $('mine').innerHTML=boardSVG((r,c)=>G.layout[r][c],null,false,null,role);
+  if(G.oppLayout){
+    const g=Array.from({length:ROWS},()=>Array(COLS).fill(null));
+    G.oppLayout.forEach(([r,c,col,s])=>{g[r][c]={col,s};});
+    $('oppCard').hidden=false; $('opp').innerHTML=boardSVG((r,c)=>g[r][c],null,false,null,G.solo?'guest':other(role));
+    $('oppCard').querySelector('h2').textContent=G.solo?'La mine cachée':"Mine de l'adversaire";
+  } else $('oppCard').hidden=true;
+  const nb=$('btnNew');
+  nb.hidden=!G.over;
+  nb.disabled=!G.solo&&G.myRematch;
+  nb.textContent=G.solo?'Nouvelle énigme':(G.myRematch?"Revanche proposée, en attente de l'adversaire…":(G.oppRematch?'Accepter la revanche':'Revanche'));
+  $('btnGiveUp').hidden=!(G.solo&&!G.over);
+  $('sndOn').closest('label').hidden=!!G.solo;   // pas de tour d'adversaire à attendre en solo
+
+  // Notification : seulement sur le passage à "c'est mon tour" ou à "partie terminée"
+  const mine=myTurn();
+  if(!G.solo){
+    if(mine&&!G.prevMine) notify('● À vous de jouer !');
+    if(G.over&&!G.prevOver) notify('● Partie terminée');
+  }
+  G.prevMine=mine; G.prevOver=G.over;
+}
+
+
+// Affichage complet : vue du jeu, bandeau de reconnexion, puis sauvegarde automatique.
+function render(){
+  renderView();
+  const off=!!(G.notes&&role&&G.gid&&!G.online&&!G.lost);
+  $('reconCard').hidden=!off;
+  $('btnLink').hidden=!(G.notes&&G.online&&!G.lost&&!G.solo);
+  $('btnHome').hidden=$('game').style.display!=='block';
+  if(G.phase!=='setup') $('board').style.touchAction='';
+  if(off){
+    $('reconHost').hidden=role!=='host'; $('reconGuest').hidden=role!=='guest';
+    if(!G.over) $('status').textContent='Connexion coupée';
+    $('sub').textContent=(G.over?$('sub').textContent+' ':'')+'La partie est sauvegardée. Reconnectez-vous ci-dessous pour continuer.';
+  }
+  save();
+}
+
+// ---------- Sauvegarde automatique et reprise ----------
+// Une clé par navigateur ; ?slot=nom permet d'avoir deux parties dans le même navigateur (tests).
+const SLOT=new URLSearchParams(location.search).get('slot')||'';
+const SAVE_KEY='orapamine-save'+(SLOT?'-'+SLOT:'');
+const PERSIST=['gid','met','seqOut','lastRecv','outbox','layout','notes','rays','asks','log','turn','waiting','over','winner',
+  'attempts','oppAttempts','oppLayout','reveal','phase','placed','ready','oppReady','myExt','oppExt','ext',
+  'rulesOk','oppRulesOk','myRematch','oppRematch','sel','solo','hidden','actions'];
+function save(){
+  if(!role||!G.gid||G.lost||!G.notes) return;
+  try{
+    const d={}; PERSIST.forEach(k=>{d[k]=G[k];});
+    localStorage.setItem(SAVE_KEY,JSON.stringify({version:VERSION,t:Date.now(),role,gid:G.gid,G:d}));
+  }catch(e){}
+}
+function loadSave(){
+  try{ const s=JSON.parse(localStorage.getItem(SAVE_KEY)); return s&&s.G&&s.role?s:null; }catch(e){ return null; }
+}
+function dropSave(){ try{localStorage.removeItem(SAVE_KEY);}catch(e){} }
+let newConfirmed=false;
+// Avant de démarrer une nouvelle partie : on ne remplace pas une partie en cours sans le dire.
+async function okToStartNew(){
+  if(newConfirmed) return true;
+  const s=loadSave();
+  if(!s||s.G.over) return true;
+  newConfirmed=await askConfirm('Une partie sauvegardée est en cours. Commencer une nouvelle partie la remplacera. Continuer ?','Remplacer');
+  return newConfirmed;
+}
+function restore(s){
+  role=s.role;
+  Object.assign(G,{solo:false,hidden:null,actions:0},s.G);
+  setExtensions(G.ext);
+  Object.assign(G,{selG:null,cur:null,hover:null,mode:G.solo?'ray':'note',showMine:false,chk:{},setupMsg:'',
+    prevMine:false,prevOver:G.over,online:!!G.solo,helloOk:!!G.solo,lost:false});
+  helloSent=false; sentUpTo=Infinity;
+  $('lobby').style.display='none'; $('game').style.display='block';
+  buildPalette(); render();
+}
+function showResume(){
+  const s=loadSave(), el=$('resumeCard');
+  if(!s){ el.hidden=true; return; }
+  el.hidden=false;
+  const ok=s.version===VERSION;
+  const ph=s.G.over?'partie terminée':({rules:'choix des règles',setup:'placement des gemmes',play:'partie en cours'}[s.G.phase]||'partie');
+  let d=''; try{ d=new Date(s.t).toLocaleString('fr-FR',{dateStyle:'short',timeStyle:'short'}); }catch(e){}
+  const who=s.G.solo?'Énigme en solo':(s.role==='host'?'Vous aviez créé la partie':'Vous aviez rejoint la partie');
+  $('resumeInfo').textContent=who+` (${ph}${d?', dernière action le '+d:''}). `+
+    (ok?(s.G.solo?`${s.G.actions||0} action${(s.G.actions||0)>1?'s':''} utilisée${(s.G.actions||0)>1?'s':''}.`:(s.role==='host'?"À la reprise, vous lancerez l'invitation de reconnexion.":"À la reprise, vous répondrez à l'invitation du créateur.")):
+        "Cette sauvegarde vient d'une autre version du jeu et ne peut pas être reprise.");
+  $('btnResume').hidden=!ok;
+}
+$('btnResume').onclick=()=>{ const s=loadSave(); if(s&&s.version===VERSION) restore(s); };
+$('btnDropSave').onclick=async()=>{ if(await askConfirm('Supprimer la partie sauvegardée ?','Supprimer')){ dropSave(); newConfirmed=false; showResume(); } };
+$('btnLink').onclick=forceReconnect;
+
+// ---------- Événements ----------
+function buildPalette(){
+  const pc=$('palColors'), ps=$('palShapes');
+  const cols=[['B','Bleu'],['R','Rouge'],['W','Blanc'],['Y','Jaune']];
+  if(G.ext.diamond) cols.push(['T','Transparent']);
+  if(G.ext.black) cols.push(['K','Noir']);
+  cols.push(['x','Vide'],['','Effacer']);
+  pc.innerHTML=cols.map(([k,n])=>`<button data-col="${k}"><span class="sw" style="background:${COLCSS[k]||'transparent'}"></span>${n}</button>`).join('');
+  ps.innerHTML=SHAPES.map(([k,g])=>`<button data-shape="${k}">${g}</button>`).join('');
+  const sync=()=>{
+    pc.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.col===G.sel.col));
+    ps.querySelectorAll('button').forEach(b=>b.classList.toggle('on',+b.dataset.shape===G.sel.s));
+  };
+  pc.onclick=e=>{const b=e.target.closest('button');if(!b)return;G.sel.col=b.dataset.col;sync();};
+  ps.onclick=e=>{const b=e.target.closest('button');if(!b)return;G.sel.s=+b.dataset.shape;sync();};
+  sync();
+}
+$('board').addEventListener('click',e=>{
+  if(suppressClick) return;
+  if(G.phase==='setup'){
+    const c=e.target.closest('[data-r]'); if(!c) return;
+    G.hover={r:+c.dataset.r,c:+c.dataset.c};
+    setupClick(+c.dataset.r,+c.dataset.c); render(); return;
+  }
+  const g=e.target.closest('[data-n]');
+  if(g&&G.mode==='ray'){doRay(+g.dataset.n);return;}
+  const c=e.target.closest('[data-r]');
+  if(!c||G.over) return;
+  const r=+c.dataset.r, cc=+c.dataset.c;
+  if(G.mode==='ask') doAsk(r,cc);
+  else if(G.mode==='note'){paint(r,cc);render();}
+});
+$('modes').addEventListener('click',e=>{
+  const b=e.target.closest('[data-mode]'); if(!b||b.disabled) return;
+  G.mode=G.mode===b.dataset.mode?'note':b.dataset.mode; render();
+});
+$('board').addEventListener('mousemove',e=>{
+  if(G.phase!=='setup'||G.selG===null||G.ready) return;
+  const c=e.target.closest('[data-r]'); if(!c) return;
+  const r=+c.dataset.r, cc=+c.dataset.c;
+  if(G.hover&&G.hover.r===r&&G.hover.c===cc) return;
+  G.hover={r,c:cc}; setupBoard();
+});
+// ---------- Glisser-déposer (souris et tactile) ----------
+// Un simple clic ou toucher garde son comportement ; au-delà de 6 px de déplacement, c'est un glissement.
+// Au doigt, la pièce est tenue 64 px au-dessus du point touché pour rester visible.
+let drag=null, suppressClick=false;
+const DRAG_PX=6, TOUCH_OFF=-64;
+function startPending(e,gi,from){
+  drag={gi,from,pid:e.pointerId,x0:e.clientX,y0:e.clientY,started:false,orig:null,off:e.pointerType==='touch'?TOUCH_OFF:0};
+}
+function ghostEl(){
+  let g=$('ghost');
+  if(!g){ g=document.createElement('div'); g.id='ghost'; document.body.appendChild(g); }
+  return g;
+}
+function refreshGhost(x,y){
+  if(!drag||G.selG===null||!G.cur) return;
+  const g=ghostEl();
+  g.innerHTML=miniSVG(G.cur,GEMS[G.selG][1],22,true);
+  if(x!==undefined){ drag.gx=x; drag.gy=y; }
+  g.style.left=drag.gx+'px'; g.style.top=(drag.gy+drag.off)+'px';
+  g.style.display=G.hover?'none':'block';   // sur le plateau, l'aperçu vert ou rouge suffit
+}
+function beginDrag(e){
+  drag.started=true;
+  try{ document.documentElement.setPointerCapture(drag.pid); }catch(err){}
+  if(drag.from!=='hand' && G.selG!==drag.gi){
+    drag.orig=G.placed[drag.gi]?G.placed[drag.gi].map(x=>x.slice()):null;   // pour la remettre en place si le dépôt échoue
+    pickGem(drag.gi);
+  }
+  document.body.classList.add('dragging');
+  G.hover=null; render();
+}
+function dragMove(e){
+  const x=e.clientX, y=e.clientY+drag.off;
+  const el=document.elementFromPoint(x,y), c=el&&el.closest?el.closest('#board [data-r]'):null;
+  const nh=c?{r:+c.dataset.r,c:+c.dataset.c}:null;
+  const same=(nh&&G.hover&&nh.r===G.hover.r&&nh.c===G.hover.c)||(!nh&&!G.hover);
+  if(!same){ G.hover=nh; setupBoard(); }
+  refreshGhost(e.clientX,e.clientY);
+}
+function endDrag(cancel){
+  const d=drag; drag=null;
+  if(!d||!d.started) return;
+  try{ document.documentElement.releasePointerCapture(d.pid); }catch(err){}
+  document.body.classList.remove('dragging');
+  const g=$('ghost'); if(g) g.remove();
+  suppressClick=true; setTimeout(()=>{suppressClick=false;},60);
+  let placed=false;
+  if(!cancel&&G.hover&&G.selG===d.gi) placed=tryPlace(G.hover.r,G.hover.c);
+  if(!placed&&G.selG===d.gi){
+    if(d.orig){ G.placed[d.gi]=d.orig; G.selG=null; G.cur=null; G.setupMsg=''; }   // reste à sa place
+    else if(d.from!=='hand'){ G.selG=null; G.cur=null; }                          // retourne dans le plateau de pièces
+    // pièce déjà en main avant le glissement : on la garde pour un nouvel essai
+  }
+  G.hover=null; render();
+}
+window.addEventListener('pointermove',e=>{
+  if(!drag||e.pointerId!==drag.pid) return;
+  if(!drag.started){
+    if(Math.hypot(e.clientX-drag.x0,e.clientY-drag.y0)<DRAG_PX) return;
+    beginDrag(e);
+  }
+  e.preventDefault(); dragMove(e);
+});
+window.addEventListener('pointerup',e=>{ if(drag&&e.pointerId===drag.pid) endDrag(false); });
+window.addEventListener('pointercancel',e=>{ if(drag&&e.pointerId===drag.pid) endDrag(true); });
+document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&drag&&drag.started) endDrag(true); });
+$('tray').addEventListener('pointerdown',e=>{
+  const b=e.target.closest('[data-g]');
+  if(!b||G.phase!=='setup'||G.ready||(e.pointerType==='mouse'&&e.button!==0)) return;
+  startPending(e,+b.dataset.g,'tray');
+});
+$('tray').addEventListener('contextmenu',e=>e.preventDefault());
+$('board').addEventListener('pointerdown',e=>{
+  if(G.phase!=='setup'||G.ready||(e.pointerType==='mouse'&&e.button!==0)) return;
+  const c=e.target.closest('[data-r]'); if(!c) return;
+  if(G.selG!==null){ startPending(e,G.selG,'hand'); return; }
+  if(e.pointerType==='mouse'){      // reprendre une gemme posée en la saisissant (au doigt : toucher d'abord pour la reprendre)
+    const v=curGrid()[+c.dataset.r][+c.dataset.c];
+    if(v) startPending(e,v.g,'board');
+  }
+});
+$('tray').addEventListener('click',e=>{
+  if(suppressClick) return;
+  const b=e.target.closest('[data-g]'); if(!b) return;
+  pickGem(+b.dataset.g); render();
+});
+$('btnRot').onclick=()=>transformCur(rot);
+$('btnMir').onclick=()=>transformCur(mirror);
+$('btnRand').onclick=()=>{
+  if(G.ready) return;
+  G.placed=placedFromGrid(generate()); G.selG=null; G.cur=null; G.setupMsg=''; render();
+};
+$('btnClear').onclick=()=>{ if(G.ready) return; G.placed=GEMS.map(()=>null); G.selG=null; G.cur=null; G.setupMsg=''; render(); };
+$('btnReady').onclick=markReady;
+document.addEventListener('keydown',e=>{
+  if(G.phase!=='setup'||G.ready||e.target.tagName==='INPUT') return;
+  if(e.key==='r'||e.key==='R') transformCur(rot);
+  else if(e.key==='m'||e.key==='M') transformCur(mirror);
+});
+$('btnNew').onclick=()=>{
+  if(G.solo){ if(G.over){ try{ startSolo(G.ext); }catch(e){ showToast('Impossible de tirer une mine : '+e.message); } } return; }
+  if(!G.over||G.lost||G.myRematch) return;
+  post({t:'rematch'});
+  G.myRematch=true; tryRematch(); render(); commit();
+};
+$('chkOn').onchange=render;
+// Vote sur les extensions : chaque case est envoyée à l'adversaire, "Valider" verrouille ses choix
+$('extD').onchange=()=>{ if(G.rulesOk) return; G.myExt.diamond=$('extD').checked; post({t:'rules',ext:Object.assign({},G.myExt)}); render(); commit(); };
+$('extK').onchange=()=>{ if(G.rulesOk) return; G.myExt.black=$('extK').checked; post({t:'rules',ext:Object.assign({},G.myExt)}); render(); commit(); };
+$('btnRules').onclick=()=>{
+  if(G.rulesOk||G.phase!=='rules') return;
+  post({t:'rules',ext:Object.assign({},G.myExt)}); post({t:'rulesOk'});
+  G.rulesOk=true; tryRules(); render(); commit();
+};
+$('ver').textContent=VERSION;
+
+// ---------- Aide : tableau des couleurs ----------
+function buildHelp(){
+  const groups=[['Sans mélange',['','B','R','W','Y']],['Deux couleurs',['BR','BW','BY','RW','RY','WY']],
+    ['Trois couleurs',['BRW','BRY','BWY','RWY']],['Quatre couleurs',['BRWY']]];
+  const dot=k=>`<span class="sw" style="background:${COLCSS[k]}"></span>${GEMNAME[k]}`;
+  let h='<table class="ctab">';
+  groups.forEach(([title,keys])=>{
+    h+=`<tr><th colspan="2">${title}</th></tr>`;
+    keys.forEach(k=>{
+      const [name,col]=MIX[k];
+      h+=`<tr><td><span class="sw big" style="background:${col}"></span>${name}${k==='BRY'?' (mélange)':''}</td>`+
+         `<td>${k?k.split('').map(dot).join(' + '):'aucune gemme touchée'}</td></tr>`;
+    });
+  });
+  $('helpTable').innerHTML=h+'</table>';
+  $('helpNotes').innerHTML=[
+    "L'ordre des contacts ne compte pas, et toucher plusieurs fois la même couleur ne change rien.",
+    "Un rayon qui ne touche rien ressort en face, transparent.",
+    "Face droite d'une gemme : le rayon repart en arrière. Face diagonale : il tourne de 90 degrés.",
+    "Diamant : la gemme transparente dévie le rayon sans changer sa couleur, on ne la repère qu'au point de sortie.",
+    "Corps noir : il absorbe le rayon, il n'y a pas de sortie, quelles que soient les couleurs touchées avant. À ne pas confondre avec le résultat « Noir » (bleu, rouge et jaune), qui sort normalement."
+  ].map(t=>`<li>${t}</li>`).join('');
+}
+function buildShapes(){
+  const rows=[
+    ['Bleu',2,'B','Grand triangle : base de 4 cases, hauteur de 2'],
+    ['Blanc',2,'W','Grand triangle, identique au bleu'],
+    ['Blanc',3,'W','Losange : carré posé sur la pointe, diagonales de 2 cases'],
+    ['Rouge',1,'R','Parallélogramme : base de 2 cases, hauteur de 1, décalé de 1'],
+    ['Jaune',0,'Y','Triangle rectangle : côtés de l\'angle droit de 2 cases']
+  ];
+  const ext=[
+    ['Transparent',4,'T','Diamant : petit triangle, base de 2 cases, hauteur de 1'],
+    ['Corps noir',5,'K','Deux carrés accolés (1 x 2 cases), il absorbe le rayon']
+  ];
+  const tbl=(title,list)=>`<tr><th colspan="2">${title}</th></tr>`+list.map(([n,bi,col,d])=>
+    `<tr><td>${miniSVG(BASE[bi].cells,col,22)}</td><td><strong>${n}</strong><br><span class="muted">${d}</span></td></tr>`).join('');
+  $('helpShapes').innerHTML='<table class="ctab stab">'+tbl('Boîte de base (5 gemmes)',rows)+tbl('Extensions (en option)',ext)+'</table>';
+}
+function helpTab(which){
+  const c=which==='colors';
+  $('paneColors').hidden=!c; $('paneShapes').hidden=c;
+  $('tabColors').classList.toggle('on',c); $('tabShapes').classList.toggle('on',!c);
+  $('tabColors').setAttribute('aria-selected',c); $('tabShapes').setAttribute('aria-selected',!c);
+}
+$('tabColors').onclick=()=>helpTab('colors');
+$('tabShapes').onclick=()=>helpTab('shapes');
+let helpFocus=null;
+function openHelp(){ helpFocus=document.activeElement; $('helpOv').classList.add('open'); $('helpClose').focus(); }
+function closeHelp(){ $('helpOv').classList.remove('open'); if(helpFocus&&helpFocus.focus) helpFocus.focus(); }
+buildHelp(); buildShapes();
+$('btnHelp').onclick=openHelp;
+const THEME_KEY='orapamine-theme', ICO=a=>`<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">${a}</svg>`,
+  THEMES=[['auto','Auto',ICO('<circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 0 0 16z" fill="currentColor"/>')],
+          ['light','Clair',ICO('<circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/>')],
+          ['dark','Foncé',ICO('<path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z" fill="currentColor"/>')]];
+let themeMode='auto';
+try{ const t=localStorage.getItem(THEME_KEY); if(t==='light'||t==='dark') themeMode=t; }catch(e){}
+function applyTheme(){
+  const r=document.documentElement, [,name,ico]=THEMES.find(x=>x[0]===themeMode);
+  if(themeMode==='auto') r.removeAttribute('data-theme'); else r.setAttribute('data-theme',themeMode);
+  setThemeColor();
+  $('btnTheme').innerHTML=ico; $('btnTheme').title='Thème : '+name.toLowerCase(); $('btnTheme').setAttribute('aria-label','Thème : '+name.toLowerCase());
+}
+function setThemeColor(){
+  const dark=themeMode==='dark'||(themeMode==='auto'&&!(window.matchMedia&&matchMedia('(prefers-color-scheme: light)').matches));
+  $('themeColor').setAttribute('content',dark?'#0f172a':'#eef2f7');
+}
+try{ matchMedia('(prefers-color-scheme: light)').addEventListener('change',setThemeColor); }catch(e){}
+$('btnTheme').onclick=()=>{
+  themeMode=THEMES[(THEMES.findIndex(x=>x[0]===themeMode)+1)%3][0];
+  try{ if(themeMode==='auto') localStorage.removeItem(THEME_KEY); else localStorage.setItem(THEME_KEY,themeMode); }catch(e){}
+  applyTheme(); showToast('Thème : '+THEMES.find(x=>x[0]===themeMode)[1].toLowerCase());
+};
+applyTheme();
+$('btnHome').onclick=async()=>{
+  const live=!G.solo&&!G.over&&!G.lost&&G.notes;
+  if(live&&!(await askConfirm("Retourner à l'accueil ? La partie est sauvegardée et vous pourrez la reprendre, mais votre adversaire sera déconnecté.",'Accueil'))) return;
+  save();
+  location.reload();
+};
+$('helpClose').onclick=closeHelp;
+$('helpOv').addEventListener('click',e=>{ if(e.target===$('helpOv')) closeHelp(); });
+document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&$('helpOv').classList.contains('open')) closeHelp(); });
+$('btnGuess').onclick=doGuess;
+$('btnMine').onclick=()=>{G.showMine=!G.showMine;render();};
+
+const PREFIX='orapamine-';
+function makeCode(){const a='ABCDEFGHJKMNPQRSTUVWXYZ23456789';let s='';for(let i=0;i<4;i++)s+=a[rand(a.length)];return s;}
+function lobbyMsg(t){$('lobbyMsg').textContent=t;}
+
+$('btnHost').onclick=async()=>{
+  if(!(await okToStartNew())) return;
+  if(typeof Peer==='undefined'){netErr({type:'script'});return;}
+  role='host'; $('btnHost').disabled=true; lobbyMsg('Connexion au serveur…');
+  const start=()=>{
+    const code=makeCode();
+    peer=new Peer(PREFIX+code);
+    peer.on('open',()=>lobbyMsg(`Code de la partie : ${code}. Donnez-le à l'autre joueur, puis attendez sa connexion.`));
+    peer.on('connection',c=>{ if(conn&&G.online){c.close();return;} attach(c); });
+    peer.on('error',e=>{
+      if(e.type==='unavailable-id'){peer.destroy();start();}
+      else {netErr(e);$('btnHost').disabled=false;}
+    });
+  };
+  start();
+};
+$('btnJoin').onclick=async()=>{
+  const code=$('codeIn').value.trim().toUpperCase();
+  if(code.length!==4){lobbyMsg('Entrez le code à 4 caractères.');return;}
+  if(!(await okToStartNew())) return;
+  if(typeof Peer==='undefined'){netErr({type:'script'});return;}
+  role='guest'; lobbyMsg('Connexion…');
+  peer=new Peer();
+  peer.on('open',()=>attach(peer.connect(PREFIX+code,{reliable:true})));
+  peer.on('error',e=>{ if(e.type==='peer-unavailable') lobbyMsg('Code introuvable.'); else netErr(e); });
+};
+function netErr(e){
+  const srv=['network','server-error','socket-error','socket-closed','script'];
+  if(srv.includes(e.type)){
+    lobbyMsg('Serveur de mise en relation injoignable (réseau bloqué ?). Utilisez la connexion manuelle ci-dessous.');
+    $('manual').open=true;
+  } else lobbyMsg('Erreur : '+e.type);
+}
+
+// ---------- Connexion manuelle (WebRTC, sans serveur) ----------
+// Même mécanique pour la première connexion (préfixe m, accueil) et pour la reconnexion en jeu (préfixe rc).
+const RTC_CFG={iceServers:[{urls:'stun:stun.l.google.com:19302'}]};
+function rtcConn(dc,pc){
+  const h={}, early=[];   // messages arrivés avant que le jeu ne branche son écouteur : gardés, puis livrés dans l'ordre
+  const o={open:dc.readyState==='open',
+    on(ev,fn){h[ev]=fn; if(ev==='open'&&dc.readyState==='open') setTimeout(fn,0); if(ev==='data') while(early.length) fn(early.shift());},
+    send(m){dc.send(JSON.stringify(m));},
+    close(){ try{dc.close();}catch(e){} try{pc.close();}catch(e){} }};
+  dc.onopen=()=>{o.open=true;h.open&&h.open();};
+  dc.onmessage=e=>{ try{ const m=JSON.parse(e.data); if(h.data) h.data(m); else early.push(m); }catch(err){ console.error(err); } };
+  dc.onclose=()=>{o.open=false;h.close&&h.close();};
+  // une connexion qui échoue sans fermer le canal est refermée pour déclencher la reconnexion
+  pc.addEventListener('connectionstatechange',()=>{ if(pc.connectionState==='failed'||pc.connectionState==='closed'){ try{dc.close();}catch(e){} } });
+  return o;
+}
+function waitIce(pc){
+  return new Promise(res=>{
+    if(pc.iceGatheringState==='complete') return res();
+    const t=setTimeout(res,5000);
+    pc.addEventListener('icegatheringstatechange',()=>{if(pc.iceGatheringState==='complete'){clearTimeout(t);res();}});
+  });
+}
+const enc=d=>btoa(JSON.stringify(d)), dec=t=>JSON.parse(atob(t.replace(/\s+/g,'')));
+function wireManual(p,isLobby){
+  const E=s=>$(p+s);
+  let pc=null, dc=null, wrap=null;
+  const say=t=>{ if(isLobby) lobbyMsg(t); else $('rcMsg').textContent=t; };
+  const dropPending=()=>{ if(pc&&pc.connectionState!=='connected'){ try{pc.close();}catch(e){} } pc=null; dc=null; wrap=null; };
+  E('HostBtn').onclick=async()=>{
+    try{
+      if(isLobby){ if(!(await okToStartNew())) return; role='host'; }
+      dropPending();
+      pc=new RTCPeerConnection(RTC_CFG); dc=pc.createDataChannel('orapa'); wrap=rtcConn(dc,pc);   // écoute dès la création : l'invité peut parler avant la fin de setRemoteDescription
+      await pc.setLocalDescription(await pc.createOffer());
+      await waitIce(pc);
+      E('Offer').value=enc(pc.localDescription);
+      say("Envoyez l'invitation à l'autre joueur, puis collez sa réponse.");
+    }catch(e){say('Échec : '+e.message);}
+  };
+  E('HostEnd').onclick=async()=>{
+    try{
+      if(!pc){say("Créez d'abord l'invitation.");return;}
+      await pc.setRemoteDescription(dec(E('AnsIn').value));
+      attach(wrap);
+      say('Connexion en cours…');
+    }catch(e){say('Réponse invalide.');}
+  };
+  E('JoinBtn').onclick=async()=>{
+    try{
+      if(isLobby){ if(!(await okToStartNew())) return; role='guest'; }
+      dropPending();
+      const my=new RTCPeerConnection(RTC_CFG); pc=my;
+      my.ondatachannel=e=>attach(rtcConn(e.channel,my));
+      await my.setRemoteDescription(dec(E('OfferIn').value));
+      await my.setLocalDescription(await my.createAnswer());
+      await waitIce(my);
+      E('Ans').value=enc(my.localDescription);
+      say(isLobby?'Renvoyez cette réponse au créateur, la partie démarrera toute seule.':'Renvoyez cette réponse au créateur, la partie reprendra toute seule.');
+    }catch(e){say('Invitation invalide.');}
+  };
+}
+wireManual('m',true);
+wireManual('rc',false);
+showResume();
+buildPalette();
+
+// ---------- Application web : hors ligne et installation ----------
+if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol)){
+  window.addEventListener('load',()=>{ navigator.serviceWorker.register('sw.js').catch(()=>{}); });
+}
+(function(){
+  const standalone=(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true;
+  if(standalone) return;
+  const box=$('installBox'), txt=$('installTxt'), btn=$('btnInstall');
+  let ev=null;
+  window.addEventListener('beforeinstallprompt',e=>{
+    e.preventDefault(); ev=e;
+    txt.textContent="Vous pouvez installer le jeu sur votre écran d'accueil : il s'ouvrira en plein écran, comme une application.";
+    btn.hidden=false; box.hidden=false;
+  });
+  btn.onclick=async()=>{ if(!ev) return; ev.prompt(); try{ await ev.userChoice; }catch(e){} ev=null; box.hidden=true; };
+  window.addEventListener('appinstalled',()=>{ box.hidden=true; });
+  const ua=navigator.userAgent||'';
+  if(/iPhone|iPad|iPod/.test(ua)&&/^https?:$/.test(location.protocol)){
+    txt.textContent="Pour l'installer sur iPhone : touchez le bouton Partager de Safari, puis « Sur l'écran d'accueil ».";
+    box.hidden=false;
+  }
+})();
+</script>
+</body>
+</html>
