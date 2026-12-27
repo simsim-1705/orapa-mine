@@ -16,6 +16,11 @@
 <title>Orapa Mine</title>
 <script>try{var t=localStorage.getItem('orapamine-theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
 <style>
+[hidden]{display:none!important}
+.stats{width:100%;border-collapse:collapse;font-size:14px}
+.stats th{text-align:left;padding:8px 0 2px;color:var(--muted);font-size:12px;letter-spacing:.04em;text-transform:uppercase}
+.stats td{padding:3px 0;border-bottom:1px solid var(--line)}
+.stats td:last-child{text-align:right;font-weight:600}
 :root{--bg:#0f172a;--panel:#1e293b;--line:#334155;--text:#e2e8f0;--muted:#94a3b8;--accent:#38bdf8;--onaccent:#0f172a;--field:#0b1220;--ok:#4ade80;--ko:#f87171;--err:#fca5a5;--tabon:#1e3a5f;--tabonb:#3b82f6;--scrim:rgba(2,6,23,.72);color-scheme:dark}
 @media (prefers-color-scheme:light){:root:not([data-theme=dark]){--bg:#eef2f7;--panel:#fff;--line:#cbd5e1;--text:#0f172a;--muted:#475569;--accent:#0369a1;--onaccent:#fff;--field:#f8fafc;--ok:#15803d;--ko:#b91c1c;--err:#b91c1c;--tabon:#dbeafe;--tabonb:#2563eb;--scrim:rgba(15,23,42,.45);color-scheme:light}}
 :root[data-theme=light]{--bg:#eef2f7;--panel:#fff;--line:#cbd5e1;--text:#0f172a;--muted:#475569;--accent:#0369a1;--onaccent:#fff;--field:#f8fafc;--ok:#15803d;--ko:#b91c1c;--err:#b91c1c;--tabon:#dbeafe;--tabonb:#2563eb;--scrim:rgba(15,23,42,.45);color-scheme:light}
@@ -153,6 +158,21 @@ body.dragging,body.dragging *{user-select:none;-webkit-user-select:none;cursor:g
     <p id="resumeInfo" class="muted" style="margin:0 0 8px"></p>
     <div class="row" style="margin:0"><button id="btnResume">Reprendre la partie</button><button id="btnDropSave">Supprimer la sauvegarde</button></div>
   </div>
+  <details id="statsCard" style="margin-bottom:10px">
+    <summary>Statistiques</summary>
+    <div id="statsBody" style="margin-top:8px"></div>
+    <p class="muted" style="margin:8px 0;font-size:13px">Ces chiffres restent dans ce navigateur : ils ne sont ni envoyés ni partagés, et ne suivent pas une sauvegarde importée.</p>
+    <div class="row"><button id="btnStatsReset">Remettre à zéro</button></div>
+  </details>
+  <details id="backupCard" style="margin-bottom:14px">
+    <summary>Sauvegarde : exporter ou importer</summary>
+    <p class="muted" style="margin:8px 0">Le fichier contient votre mine : ne l'envoyez pas à votre adversaire. Ne reprenez une partie que sur un seul appareil à la fois, sinon les deux copies s'écrasent mutuellement.</p>
+    <div class="row"><button id="btnExport">Exporter la sauvegarde</button><button id="btnExportCopy">Copier le texte</button></div>
+    <label class="opt" style="display:block;margin:8px 0 4px">Importer un fichier :<br><input type="file" id="impFile" accept=".json,.txt,application/json,text/plain"></label>
+    <textarea id="impText" rows="3" placeholder="… ou collez ici le texte d'une sauvegarde"></textarea>
+    <div class="row"><button id="btnImport">Importer le texte collé</button></div>
+    <p id="backupMsg" class="muted" style="margin:4px 0 0"></p>
+  </details>
   <div id="installBox" hidden>
     <p id="installTxt" class="muted"></p>
     <button id="btnInstall" hidden>Installer l'application</button>
@@ -193,6 +213,8 @@ body.dragging,body.dragging *{user-select:none;-webkit-user-select:none;cursor:g
   <div id="soloBox" style="margin-top:14px;border-top:1px solid var(--line);padding-top:12px">
     <h2>Jouer seul</h2>
     <p class="muted" style="margin:0 0 8px">L'ordinateur cache une mine et vous la cherchez avec les rayons et les questions. Votre score est le nombre d'actions utilisées (rayons et questions) : plus il est bas, mieux c'est.</p>
+    <div class="row"><button id="btnDaily">Énigme du jour</button></div>
+    <p id="dailyInfo" class="muted" style="margin:4px 0 12px"></p>
     <label class="opt"><input type="checkbox" id="soloD"> <b>Diamant</b></label>
     <label class="opt"><input type="checkbox" id="soloK"> <b>Corps noir</b></label>
     <div class="row"><button id="btnSolo">Lancer une énigme</button></div>
@@ -200,13 +222,15 @@ body.dragging,body.dragging *{user-select:none;-webkit-user-select:none;cursor:g
 </section>
 
 <section id="game">
-  <div class="card"><strong id="status"></strong><span id="sub" class="muted"></span><button id="btnLink" class="linkbtn" hidden>Connexion en panne ? Se reconnecter</button></div>
+  <div class="card"><strong id="status"></strong><span id="sub" class="muted"></span><div id="counter" class="muted" style="font-size:13px;margin-top:4px"></div><button id="btnLink" class="linkbtn" hidden>Connexion en panne ? Se reconnecter</button></div>
   <details class="card" id="boxCard" hidden>
     <summary><strong>Partie en ligne</strong> <span id="boxSum" class="muted"></span></summary>
-    <p class="muted" style="margin:8px 0 2px">Code de la partie (à donner une seule fois à l'adversaire) :</p>
-    <p style="margin:2px 0 6px"><span id="boxCode"></span></p>
-    <div class="row"><button id="btnBoxCopy">Copier le code</button><button id="btnBoxShare" hidden>Partager</button><button id="btnBoxSync">Actualiser</button></div>
+    <p id="boxCodeLab" class="muted" style="margin:8px 0 2px">Code de la partie (à donner une seule fois à l'adversaire) :</p>
+    <p id="boxCodeP" style="margin:2px 0 6px"><span id="boxCode"></span></p>
+    <div class="row" id="boxBtns"><button id="btnBoxCopy">Copier le code</button><button id="btnBoxShare" hidden>Partager</button><button id="btnBoxSync">Actualiser</button></div>
     <p id="boxStat" class="muted" style="margin:4px 0 0"></p>
+    <div class="row"><button id="btnBoxBye" hidden></button></div>
+    <p id="boxByeNote" class="muted" style="margin:4px 0 0;font-size:13px" hidden></p>
   </details>
   <div class="card" id="reconCard" hidden>
     <h2>Reconnexion</h2>
@@ -266,14 +290,26 @@ body.dragging,body.dragging *{user-select:none;-webkit-user-select:none;cursor:g
       <div class="card"><h2>Journal</h2><ol id="log"></ol></div>
       <div class="card" id="optCard"><h2>Options</h2>
         <label class="opt"><input type="checkbox" id="sndOn" checked> Son quand c'est à vous (et titre de l'onglet qui clignote)</label>
+        <label class="opt" id="notifLab"><input type="checkbox" id="notifOn"> Notification et vibration du téléphone quand c'est à vous (le jeu doit rester ouvert en arrière-plan)</label>
+        <p id="notifHint" class="muted" style="margin:0 0 6px;font-size:13px"></p>
         <label class="opt"><input type="checkbox" id="chkOn"> Vérifier mon hypothèse</label>
         <p class="muted" style="margin:4px 0 0;font-size:13px">Rejoue vos rayons sur votre grille, les cases non annotées comptant comme vides. Une aide à la déduction : décochez-la pour jouer sans.</p>
         <div id="chkOut"></div>
+        <p class="muted" style="margin:10px 0 4px;font-size:13px">Sauvegarde de cette partie (pour la reprendre sur un autre appareil). Le fichier contient votre mine : ne l'envoyez pas à votre adversaire.</p>
+        <div class="row"><button id="btnExportGame">Exporter la sauvegarde</button><button id="btnExportGameCopy">Copier le texte</button></div>
       </div>
       <div class="card" id="mineCard"><h2>Ma mine</h2><button id="btnMine">Afficher</button><div id="mine" hidden></div></div>
       <div class="card" id="oppCard" hidden><h2>Mine de l'adversaire</h2><div id="opp"></div></div>
+      <div class="card" id="replayCard" hidden>
+        <h2>Replay des rayons</h2>
+        <div class="tabs" id="rpTabs" style="margin-top:0"><button id="rpTabOpp" class="on">Mine adverse (vos rayons)</button><button id="rpTabMine">Votre mine (rayons adverses)</button></div>
+        <div id="rpBoard" style="margin-top:8px"></div>
+        <p id="rpInfo" class="muted" style="margin:6px 0"></p>
+        <div class="row" style="margin:0"><button id="rpPrev">◀ Précédent</button><button id="rpPlay">▶ Lecture</button><button id="rpNext">Suivant ▶</button></div>
+      </div>
       <button id="btnGiveUp" hidden>Abandonner</button>
       <button id="btnNew" hidden>Revanche</button>
+      <button id="btnShare" hidden>Copier mon résultat</button>
     </div>
   </div>
 </section>
@@ -313,7 +349,18 @@ function setExtensions(ext){
 }
 
 const inG=(r,c)=>r>=0&&r<ROWS&&c>=0&&c<COLS;
-const rand=n=>Math.floor(Math.random()*n);
+let RNG=Math.random;
+const rand=n=>Math.floor(RNG()*n);
+// Générateur reproductible (FNV-1a pour la graine, mulberry32 pour la suite) : la même graine donne la même mine sur tous les appareils.
+function seedRng(str){
+  let h=2166136261>>>0;
+  for(let i=0;i<str.length;i++){ h^=str.charCodeAt(i); h=Math.imul(h,16777619)>>>0; }
+  return function(){
+    h=(h+0x6D2B79F5)>>>0; let t=h;
+    t=Math.imul(t^(t>>>15),t|1); t^=t+Math.imul(t^(t>>>7),t|61);
+    return ((t^(t>>>14))>>>0)/4294967296;
+  };
+}
 
 function borderCell(n){
   if(n<=COLS) return {r:0,c:n-1,side:0};
@@ -359,6 +406,28 @@ function trace(grid,n){
   return {exit:borderIndex(r-DR[d],c-DC[d],d),key:mixKey(set),gems};
 }
 
+// Même parcours que trace(), mais renvoie la ligne brisée du rayon en coordonnées de cases
+// (x = colonne, y = ligne, origine en haut à gauche de la grille). Sert au replay.
+function tracePath(grid,n){
+  const b=borderCell(n); let d=(b.side+2)%4, r=b.r, c=b.c;
+  const pts=[[c+.5-DC[d]*.5,r+.5-DR[d]*.5]], set=new Set();
+  let absorbed=false, lastR=r, lastC=c;
+  for(let guard=0;guard<5000&&inG(r,c);guard++){
+    const cell=grid[r][c];
+    lastR=r; lastC=c;
+    if(cell){
+      if(cell.s===4) return {pts,exit:null,key:'',unknown:true};
+      if(cell.col==='K'){ pts.push([c+.5-DC[d]*.5,r+.5-DR[d]*.5]); return {pts,exit:null,key:'',absorbed:true}; }
+      set.add(cell.col);
+      const e=(d+2)%4;
+      if(cell.s<0 || e===cell.s || e===(cell.s+1)%4){ pts.push([c+.5-DC[d]*.5,r+.5-DR[d]*.5]); d=e; }   // demi-tour sur la face
+      else { pts.push([c+.5,r+.5]); d=(e===(cell.s+2)%4)?(cell.s+3)%4:(cell.s+2)%4; }                      // virage au centre
+    }
+    r+=DR[d]; c+=DC[d];
+  }
+  pts.push([lastC+.5+DC[d]*.5,lastR+.5+DR[d]*.5]);
+  return {pts,exit:borderIndex(r-DR[d],c-DC[d],d),key:mixKey(set)};
+}
 function rot(a){const H=Math.max(...a.map(x=>x[0]))+1;return a.map(([r,c,k])=>[c,H-1-r,k<0?k:(k+1)%4]);}
 function mirror(a){const W=Math.max(...a.map(x=>x[1]))+1;return a.map(([r,c,k])=>[r,W-1-c,k<0?k:3-k]);}
 function norm(a){const mr=Math.min(...a.map(x=>x[0])),mc=Math.min(...a.map(x=>x[1]));return a.map(([r,c,k])=>[r-mr,c-mc,k]);}
@@ -432,6 +501,10 @@ function generate(){
   }
   throw new Error('generation impossible');
 }
+function generateSeeded(seed){
+  const old=RNG; RNG=seedRng(seed);
+  try{ return generate(); } finally{ RNG=old; }
+}
 function serialize(grid){
   const out=[];
   for(let r=0;r<ROWS;r++)for(let c=0;c<COLS;c++){const v=grid[r][c];if(v&&v.col!=='x')out.push([r,c,v.col,v.s]);}
@@ -504,7 +577,7 @@ const other=r=>r==='host'?'guest':'host';
 const G={layout:null,notes:null,rays:[],log:[],turn:null,waiting:false,over:false,winner:null,
   attempts:2,oppAttempts:2,mode:'note',sel:{col:'B',s:-1},oppLayout:null,showMine:false,reveal:false,
   phase:'rules',placed:GEMS.map(()=>null),selG:null,cur:null,hover:null,ready:false,oppReady:false,setupMsg:'',
-  asks:[],chk:{},myRematch:false,oppRematch:false,prevMine:false,prevOver:false,
+  asks:[],oppRays:[],oppAskN:0,daily:null,statsDone:false,chk:{},myRematch:false,oppRematch:false,prevMine:false,prevOver:false,
   myExt:{diamond:false,black:false},oppExt:{diamond:false,black:false},ext:{diamond:false,black:false},
   rulesOk:false,oppRulesOk:false,helloOk:false,
   // messagerie fiable et reprise (voir plus bas)
@@ -545,7 +618,7 @@ function tryRules(){
 // Revanche : les deux joueurs doivent la demander, la connexion est conservée.
 function tryRematch(){
   if(!(G.myRematch&&G.oppRematch)) return;
-  Object.assign(G,{layout:null,rays:[],asks:[],log:[],turn:null,waiting:false,over:false,winner:null,
+  Object.assign(G,{layout:null,rays:[],oppRays:[],oppAskN:0,statsDone:false,asks:[],log:[],turn:null,waiting:false,over:false,winner:null,
     attempts:2,oppAttempts:2,mode:'note',oppLayout:null,showMine:false,reveal:false,
     phase:'rules',rulesOk:false,oppRulesOk:false,   // les choix d'extensions précédents restent cochés
     placed:GEMS.map(()=>null),selG:null,cur:null,hover:null,ready:false,oppReady:false,setupMsg:'',
@@ -558,7 +631,7 @@ function maybeStart(){
     G.turn=first; G.phase='play'; post({t:'start',first});
   }
 }
-const myTurn=()=>G.turn===role&&!G.over&&!G.waiting&&G.online;
+const myTurn=()=>G.turn===role&&!G.over&&!G.waiting&&G.online&&!(G.box&&G.box.gone);
 function addLog(t){G.log.unshift(t);}
 
 // ---------- Messagerie fiable ----------
@@ -664,12 +737,14 @@ function handleMsg(m){
     case 'ray': {
       const res=trace(G.layout,m.n);
       post({t:'rayRes',n:m.n,exit:res.exit,key:res.key,abs:!!res.absorbed});
+      G.oppRays.push(m.n);
       addLog(`Adversaire : rayon ${lbl(m.n)}`); G.turn=role; break;
     }
     case 'rayRes':
       G.rays.push({n:m.n,exit:m.exit,key:m.key,abs:!!m.abs});
       addLog(m.abs?`Rayon ${lbl(m.n)} : absorbé`:`Rayon ${lbl(m.n)} : sortie ${lbl(m.exit)}, ${MIX[m.key][0]}`); endMyAction(); break;
     case 'ask': {
+      G.oppAskN++;
       const v=G.layout[m.r][m.c];
       post({t:'askRes',r:m.r,c:m.c,col:v?v.col:''});
       addLog(`Adversaire : question sur ${cellName(m.r,m.c)}`); G.turn=role; break;
@@ -700,11 +775,12 @@ function handleMsg(m){
       }
       break;
     case 'reveal': G.oppLayout=m.cells; break;
+    case 'bye': if(G.box){G.box.byeRecv=true;} break;
   }
   render();
 }
 function endMyAction(){G.waiting=false;G.turn=other(role);G.mode='note';}
-function cellName(r,c){return String.fromCharCode(65+c)+(r+1);}
+function cellName(r,c){return String.fromCharCode(65+r)+(c+1);}   // lettre = ligne (A à H, à gauche), chiffre = colonne (1 à 10, en haut)
 
 // ---------- Messages et confirmations dans la page ----------
 // Les fenêtres alert/confirm du navigateur sont bloquées sur certains téléphones (elles répondent « non » sans rien afficher).
@@ -772,19 +848,25 @@ function soloGrid(){
   }
   return _soloGrid;
 }
-function startSolo(ext){
+const pad2=n=>String(n).padStart(2,'0');
+const dayKey=d=>`${d.getFullYear()}-${pad2(d.getMonth()+1)}-${pad2(d.getDate())}`;
+const todayStr=()=>dayKey(new Date());
+const dateFr=t=>{ const [y,m,d]=t.split('-'); return `${d}/${m}/${y}`; };
+const pl=(n,w)=>`${n} ${w}${n>1?'s':''}`;
+function startSolo(ext,daily){
   boxStop();
   role='host';
-  ext={diamond:!!ext.diamond,black:!!ext.black};
+  const day=daily?todayStr():null;
+  ext=daily?{diamond:false,black:false}:{diamond:!!ext.diamond,black:!!ext.black};   // l'énigme du jour se joue toujours avec les règles de base
   setExtensions(ext);
-  const grid=generate();
+  const grid=day?generateSeeded('orapamine-daily-v1-'+day):generate();
   Object.assign(G,{layout:null,rays:[],asks:[],log:[],turn:'host',waiting:false,over:false,winner:null,
     attempts:2,oppAttempts:2,mode:'ray',oppLayout:null,showMine:false,reveal:false,phase:'play',
     placed:GEMS.map(()=>null),selG:null,cur:null,hover:null,ready:true,oppReady:true,setupMsg:'',
     chk:{},myRematch:false,oppRematch:false,prevMine:false,prevOver:false,sel:{col:'B',s:-1},
     myExt:Object.assign({},ext),oppExt:Object.assign({},ext),ext:Object.assign({},ext),rulesOk:true,oppRulesOk:true,
     gid:makeGid(),met:true,seqOut:0,lastRecv:0,outbox:[],online:true,lost:false,helloOk:true,
-    solo:true,hidden:serialize(grid),actions:0,box:null});
+    solo:true,hidden:serialize(grid),actions:0,box:null,daily:day,statsDone:false,oppAskN:0});
   newGame();
   $('lobby').style.display='none'; $('game').style.display='block';
   buildPalette(); render();
@@ -817,6 +899,21 @@ $('btnSolo').onclick=async()=>{
   if(!(await okToStartNew())) return;
   try{ startSolo({diamond:$('soloD').checked,black:$('soloK').checked}); }
   catch(e){ lobbyMsg('Impossible de tirer une mine : '+e.message); }
+};
+$('btnDaily').onclick=async()=>{
+  if(!(await okToStartNew())) return;
+  try{ startSolo({},true); }
+  catch(e){ lobbyMsg('Impossible de tirer la mine du jour : '+e.message); }
+};
+$('btnShare').onclick=async()=>{
+  if(!(G.solo&&G.over&&G.daily)) return;
+  const solved=G.winner===role;
+  const txt=`Orapa Mine, énigme du ${dateFr(G.daily)} : `+(solved
+    ?`résolue en ${pl(G.actions,'action')} (${pl(G.rays.length,'rayon')}, ${pl(G.asks.length,'question')}), ${pl(2-G.attempts,'essai')} de solution.`
+    :'non résolue.');
+  try{ if(navigator.share){ await navigator.share({text:txt}); return; } }catch(e){ if(e&&e.name==='AbortError') return; }
+  try{ await navigator.clipboard.writeText(txt); showToast('Résultat copié.'); }
+  catch(e){ showToast(txt); }
 };
 $('btnGiveUp').onclick=async()=>{
   if(!G.solo||G.over) return;
@@ -892,8 +989,51 @@ function stopFlash(){
   if(flashTimer){clearInterval(flashTimer);flashTimer=null;}
   document.title=BASE_TITLE;
 }
+// Notification système et vibration : seulement si le jeu est en arrière-plan et que la personne les a activées.
+const NOTIF_KEY='orapamine-notif';
+const notifSupported=()=>typeof Notification!=='undefined';
+function notifOn(){ try{ return !!$('notifOn').checked&&notifSupported()&&Notification.permission==='granted'; }catch(e){ return false; } }
+function sysNotify(title,body){
+  if(!notifOn()||!document.hidden) return;
+  try{ if(navigator.vibrate) navigator.vibrate([200,100,200]); }catch(e){}
+  const icon=new URL('icons/icon-192.png',location.href).href;
+  const opts={body,tag:'orapamine-turn',renotify:true,icon,badge:icon,vibrate:[200,100,200]};
+  const fallback=()=>{ try{ const n=new Notification(title,opts); n.onclick=()=>{ try{window.focus();}catch(e){} n.close(); }; }catch(e){} };
+  if(navigator.serviceWorker&&navigator.serviceWorker.getRegistration){
+    navigator.serviceWorker.getRegistration().then(reg=>{
+      if(reg&&reg.showNotification) reg.showNotification(title,opts).catch(fallback); else fallback();
+    }).catch(fallback);
+  } else fallback();
+}
+function notifInit(){
+  const el=$('notifOn'), hint=$('notifHint');
+  if(!notifSupported()){
+    el.checked=false; el.disabled=true;
+    hint.textContent="Non disponible dans ce navigateur. Sur iPhone, installez d'abord l'application sur l'écran d'accueil (iOS 16.4 ou plus récent).";
+    return;
+  }
+  let saved=null; try{ saved=localStorage.getItem(NOTIF_KEY); }catch(e){}
+  el.checked=saved==='1'&&Notification.permission==='granted';
+  if(Notification.permission==='denied') hint.textContent='Les notifications sont bloquées pour ce site dans les réglages du navigateur.';
+  el.onchange=async()=>{
+    if(el.checked){
+      let perm=Notification.permission;
+      if(perm==='default'){ try{ perm=await Notification.requestPermission(); }catch(e){} }
+      if(perm!=='granted'){
+        el.checked=false;
+        hint.textContent=perm==='denied'?'Les notifications sont bloquées pour ce site dans les réglages du navigateur.':"L'autorisation n'a pas été accordée.";
+        try{localStorage.setItem(NOTIF_KEY,'0');}catch(e){}
+        return;
+      }
+      hint.textContent='';
+      try{localStorage.setItem(NOTIF_KEY,'1');}catch(e){}
+      showToast("Notifications activées. Elles ne partent que si le jeu reste ouvert en arrière-plan.");
+    } else { try{localStorage.setItem(NOTIF_KEY,'0');}catch(e){} }
+  };
+}
 function notify(msg){
   beep();
+  sysNotify('Orapa Mine',msg.replace(/^● /,''));
   if(!$('sndOn').checked||!document.hidden) return;
   stopFlash();
   let on=true; document.title=msg;
@@ -986,6 +1126,7 @@ function renderView(){
   if(!G.notes) return;
   const st=$('status'), sub=$('sub');
   if(G.lost){return;}
+  $('counter').textContent='';
   if(G.phase==='rules'){ renderRules(); return; }
   $('rulesCard').hidden=true; $('layoutBox').style.display='';
   const extNames=[G.ext.diamond&&'Diamant',G.ext.black&&'Corps noir'].filter(Boolean);
@@ -996,11 +1137,14 @@ function renderView(){
     renderSetup(); return;
   }
   $('setupCard').hidden=true; $('playTools').hidden=false; $('mineCard').hidden=!!G.solo; $('optCard').hidden=false;
+  $('counter').textContent=G.solo
+    ?`Rayons : ${G.rays.length} · Questions : ${G.asks.length} · Actions : ${G.actions}`
+    :`Vous : ${pl(G.rays.length,'rayon')}, ${pl(G.asks.length,'question')} · Adversaire : ${pl(G.oppRays.length,'rayon')}, ${pl(G.oppAskN,'question')}`;
   if(G.solo){
     if(G.over&&G.winner===role){ st.textContent='Mine trouvée !'; sub.textContent=`Score : ${G.actions} action${G.actions>1?'s':''} (rayons et questions). Essais de solution utilisés : ${2-G.attempts}.`; }
     else if(G.over&&G.winner==='abandon'){ st.textContent='Abandon'; sub.textContent='Voici la mine cachée.'; }
     else if(G.over){ st.textContent='Perdu'; sub.textContent='Les deux essais de solution sont utilisés. Voici la mine cachée.'; }
-    else { st.textContent='Énigme en solo'; sub.textContent=`Actions : ${G.actions}. Essais de solution restants : ${G.attempts}.`; }
+    else { st.textContent=G.daily?`Énigme du jour du ${dateFr(G.daily)}`:'Énigme en solo'; sub.textContent=`Actions : ${G.actions}. Essais de solution restants : ${G.attempts}.`; }
   } else if(G.over){
     st.textContent=G.winner===role?'Victoire !':'Défaite';
     sub.textContent=G.winner===role?'Vous avez trouvé la mine adverse.':'Votre adversaire a gagné.';
@@ -1032,12 +1176,15 @@ function renderView(){
     $('oppCard').hidden=false; $('opp').innerHTML=boardSVG((r,c)=>g[r][c],null,false,null,G.solo?'guest':other(role));
     $('oppCard').querySelector('h2').textContent=G.solo?'La mine cachée':"Mine de l'adversaire";
   } else $('oppCard').hidden=true;
+  renderReplay();
   const nb=$('btnNew');
-  nb.hidden=!G.over;
+  nb.hidden=!G.over||!!(G.box&&(G.box.gone||G.box.byeSent));
+  $('btnShare').hidden=!(G.solo&&G.over&&G.daily);
   nb.disabled=!G.solo&&G.myRematch;
   nb.textContent=G.solo?'Nouvelle énigme':(G.myRematch?"Revanche proposée, en attente de l'adversaire…":(G.oppRematch?'Accepter la revanche':'Revanche'));
   $('btnGiveUp').hidden=!(G.solo&&!G.over);
   $('sndOn').closest('label').hidden=!!G.solo;   // pas de tour d'adversaire à attendre en solo
+  $('notifLab').hidden=!!G.solo; $('notifHint').hidden=!!G.solo;
 
   // Notification : seulement sur le passage à "c'est mon tour" ou à "partie terminée"
   const mine=myTurn();
@@ -1048,6 +1195,142 @@ function renderView(){
   G.prevMine=mine; G.prevOver=G.over;
 }
 
+
+// ---------- Statistiques locales ----------
+const STATS_KEY='orapamine-stats';
+const emptyStats=()=>({v:1,duo:{played:0,won:0,lost:0,rays:0,asks:0},solo:{played:0,solved:0,best:null,sum:0},daily:{}});
+function loadStats(){
+  try{ const o=JSON.parse(localStorage.getItem(STATS_KEY)||'null'); if(o&&o.v===1&&o.duo&&o.solo&&o.daily) return o; }catch(e){}
+  return emptyStats();
+}
+function saveStats(st){ try{ localStorage.setItem(STATS_KEY,JSON.stringify(st)); }catch(e){} }
+// Une partie terminée est comptée une seule fois (G.statsDone est sauvegardé avec la partie).
+function recordEnd(){
+  if(!G.over||G.statsDone||G.lost||!G.notes||!role) return;
+  if(!G.solo&&G.winner!==role&&G.winner!==other(role)) return;   // partie à deux : seulement avec un vainqueur
+  G.statsDone=true;
+  const st=loadStats();
+  if(G.solo){
+    const solved=G.winner===role;
+    if(G.daily){
+      // seul le premier essai du jour compte
+      if(!st.daily[G.daily]) st.daily[G.daily]={solved,actions:G.actions,rays:G.rays.length,asks:G.asks.length,tries:2-G.attempts};
+    } else {
+      st.solo.played++;
+      if(solved){ st.solo.solved++; st.solo.sum+=G.actions; st.solo.best=st.solo.best===null?G.actions:Math.min(st.solo.best,G.actions); }
+    }
+  } else {
+    st.duo.played++; if(G.winner===role) st.duo.won++; else st.duo.lost++;
+    st.duo.rays+=G.rays.length; st.duo.asks+=G.asks.length;
+  }
+  saveStats(st);
+}
+function dailyStreak(st){
+  const d=new Date(), solved=k=>st.daily[k]&&st.daily[k].solved;
+  if(!solved(dayKey(d))) d.setDate(d.getDate()-1);   // aujourd'hui pas encore résolue : on compte à partir d'hier
+  let n=0; while(solved(dayKey(d))){ n++; d.setDate(d.getDate()-1); }
+  return n;
+}
+function renderStats(){
+  const st=loadStats(), dash='–';
+  const avg=(a,b)=>b?(Math.round(a/b*10)/10).toString().replace('.',','):dash;
+  const dl=Object.values(st.daily), ds=dl.filter(x=>x.solved);
+  const rows=[
+    ['À deux',null],
+    ['Parties jouées',st.duo.played],['Victoires',st.duo.won],['Défaites',st.duo.lost],
+    ['Rayons par partie',avg(st.duo.rays,st.duo.played)],['Questions par partie',avg(st.duo.asks,st.duo.played)],
+    ['Énigmes en solo',null],
+    ['Jouées',st.solo.played],['Résolues',st.solo.solved],
+    ['Meilleur score',st.solo.best===null?dash:pl(st.solo.best,'action')],['Score moyen',st.solo.solved?avg(st.solo.sum,st.solo.solved)+' actions':dash],
+    ['Énigme du jour',null],
+    ['Jouées',dl.length],['Résolues',ds.length],
+    ['Meilleur score',ds.length?pl(Math.min(...ds.map(x=>x.actions)),'action'):dash],
+    ['Série de jours résolus',dailyStreak(st)],
+  ];
+  $('statsBody').innerHTML='<table class="stats">'+rows.map(([k,v])=>v===null
+    ?`<tr><th colspan="2">${k}</th></tr>`:`<tr><td>${k}</td><td>${v}</td></tr>`).join('')+'</table>';
+}
+function renderDaily(){
+  const t=todayStr(), r=loadStats().daily[t];
+  $('btnDaily').textContent=`Énigme du jour (${dateFr(t)})`;
+  $('dailyInfo').textContent=r
+    ?(r.solved?`Résolue en ${pl(r.actions,'action')} (${pl(r.rays,'rayon')}, ${pl(r.asks,'question')}).`:'Jouée, non résolue.')+' Vous pouvez la rejouer : le score du jour ne change pas.'
+    :"Même mine pour tous les joueurs aujourd'hui, règles de base. Pas encore jouée.";
+}
+$('btnStatsReset').onclick=async()=>{
+  if(!(await askConfirm('Remettre toutes les statistiques à zéro ? Cela efface aussi les scores de l\'énigme du jour.','Remettre à zéro'))) return;
+  saveStats(emptyStats()); renderStats(); renderDaily();
+};
+document.addEventListener('visibilitychange',()=>{ if(!document.hidden) renderDaily(); });
+
+// ---------- Replay de fin de partie ----------
+// Une fois les deux mines révélées, on rejoue chaque rayon, un par un, sur la mine concernée.
+const RP={tab:'opp',i:0,timer:null};
+// la couleur « transparente » du jeu est un bleu nuit presque noir : trop sombre pour un trait sur le plateau
+const rpColor=pt=>pt.absorbed?'#ffffff':(pt.key===''?'#cbd5e1':MIX[pt.key][1]);
+function rpStop(){ if(RP.timer){ clearInterval(RP.timer); RP.timer=null; } }
+function rpData(){
+  const oppGrid=Array.from({length:ROWS},()=>Array(COLS).fill(null));
+  if(G.oppLayout) G.oppLayout.forEach(([r,c,col,s])=>{oppGrid[r][c]={col,s};});
+  if(RP.tab==='opp') return {grid:oppGrid,rays:G.rays.map(x=>x.n),owner:G.solo?'guest':other(role)};
+  return {grid:G.layout,rays:G.oppRays||[],owner:role};
+}
+function renderReplay(){
+  const card=$('replayCard');
+  if(!(G.over&&G.oppLayout&&(G.solo||G.layout))){ card.hidden=true; rpStop(); RP.i=0; RP.tab='opp'; return; }
+  card.hidden=false;
+  $('rpTabs').hidden=!!G.solo;
+  if(G.solo) RP.tab='opp';
+  $('rpTabOpp').classList.toggle('on',RP.tab==='opp'); $('rpTabMine').classList.toggle('on',RP.tab==='mine');
+  const d=rpData(), N=d.rays.length;
+  RP.i=Math.max(0,Math.min(RP.i,Math.max(0,N-1)));
+  const paths=d.rays.map(n=>({n,...tracePath(d.grid,n)}));
+  let svg=boardSVG((r,c)=>d.grid[r][c],(()=>{
+    const bd={}; const cur=paths[RP.i];
+    if(cur){
+      const mk=(n)=>({key:cur.absorbed?'':cur.key,abs:!!cur.absorbed,letter:lbl(n)});
+      bd[cur.n]=mk(cur.n); if(cur.exit) bd[cur.exit]=mk(cur.exit);
+    }
+    return bd;
+  })(),false,null,d.owner);
+  const px=([x,y])=>`${M+x*CS},${M+y*CS}`;
+  let ov='<g pointer-events="none" fill="none" stroke-linecap="round" stroke-linejoin="round">';
+  paths.forEach((pt,k)=>{
+    if(k>=RP.i) return;
+    ov+=`<polyline points="${pt.pts.map(px).join(' ')}" stroke="${rpColor(pt)}" stroke-width="2" opacity=".28"/>`;
+  });
+  const cur=paths[RP.i];
+  if(cur){
+    const pts=cur.pts.map(px).join(' ');
+    ov+=`<polyline points="${pts}" stroke="#000" stroke-width="8" opacity=".45"/>`;
+    ov+=`<polyline points="${pts}" stroke="${rpColor(cur)}" stroke-width="4.5"${cur.absorbed?' stroke-dasharray="7 5"':''}/>`;
+    const e=cur.pts[cur.pts.length-1]; 
+    ov+=`<circle cx="${M+e[0]*CS}" cy="${M+e[1]*CS}" r="5" fill="${cur.absorbed?'#ef4444':'#fff'}" stroke="#000" stroke-width="1.5"/>`;
+  }
+  ov+='</g>';
+  svg=svg.replace(/<\/svg>$/,ov+'</svg>');
+  $('rpBoard').innerHTML=svg;
+  let info;
+  if(!N) info=RP.tab==='opp'?"Aucun rayon n'a été envoyé sur cette mine.":((G.oppRays&&G.oppRays.length)?'':"Aucun rayon adverse n'est enregistré pour cette partie (ou partie commencée avec une ancienne version).");
+  else if(cur.absorbed) info=`Rayon ${RP.i+1} sur ${N} : entrée ${lbl(cur.n)}, absorbé par le corps noir.`;
+  else info=`Rayon ${RP.i+1} sur ${N} : entrée ${lbl(cur.n)}, sortie ${lbl(cur.exit)}, ${MIX[cur.key][0]}.`;
+  $('rpInfo').textContent=info;
+  $('rpPrev').disabled=RP.i<=0; $('rpNext').disabled=RP.i>=N-1; $('rpPlay').disabled=N<2;
+  $('rpPlay').textContent=RP.timer?'⏸ Pause':'▶ Lecture';
+}
+function rpGo(i){ RP.i=i; renderReplay(); }
+$('rpPrev').onclick=()=>{ rpStop(); rpGo(RP.i-1); };
+$('rpNext').onclick=()=>{ rpStop(); rpGo(RP.i+1); };
+$('rpPlay').onclick=()=>{
+  if(RP.timer){ rpStop(); renderReplay(); return; }
+  const N=rpData().rays.length; if(N<2) return;
+  if(RP.i>=N-1) RP.i=0;
+  renderReplay();
+  RP.timer=setInterval(()=>{ if(RP.i>=N-1){ rpStop(); renderReplay(); return; } RP.i++; renderReplay(); },1400);
+  renderReplay();
+};
+$('rpTabOpp').onclick=()=>{ rpStop(); RP.tab='opp'; RP.i=0; renderReplay(); };
+$('rpTabMine').onclick=()=>{ rpStop(); RP.tab='mine'; RP.i=0; renderReplay(); };
 
 // Affichage complet : vue du jeu, bandeau de reconnexion, puis sauvegarde automatique.
 function render(){
@@ -1063,6 +1346,7 @@ function render(){
     if(!G.over) $('status').textContent='Connexion coupée';
     $('sub').textContent=(G.over?$('sub').textContent+' ':'')+'La partie est sauvegardée. Reconnectez-vous ci-dessous pour continuer.';
   }
+  recordEnd();
   save();
 }
 
@@ -1072,7 +1356,7 @@ const SLOT=new URLSearchParams(location.search).get('slot')||'';
 const SAVE_KEY='orapamine-save'+(SLOT?'-'+SLOT:'');
 const PERSIST=['gid','met','seqOut','lastRecv','outbox','layout','notes','rays','asks','log','turn','waiting','over','winner',
   'attempts','oppAttempts','oppLayout','reveal','phase','placed','ready','oppReady','myExt','oppExt','ext',
-  'rulesOk','oppRulesOk','myRematch','oppRematch','sel','solo','hidden','actions','box'];
+  'rulesOk','oppRulesOk','myRematch','oppRematch','sel','solo','hidden','actions','box','oppRays','oppAskN','daily','statsDone'];
 function save(){
   if(!role||!G.gid||G.lost||!G.notes) return;
   try{
@@ -1095,14 +1379,14 @@ async function okToStartNew(){
 }
 function restore(s){
   role=s.role;
-  Object.assign(G,{solo:false,hidden:null,actions:0,box:null},s.G);
+  Object.assign(G,{solo:false,hidden:null,actions:0,box:null,oppRays:[],oppAskN:0,daily:null,statsDone:true},s.G);   // statsDone:true pour les anciennes sauvegardes, déjà jouées avant les statistiques
   setExtensions(G.ext);
   Object.assign(G,{selG:null,cur:null,hover:null,mode:G.solo?'ray':'note',showMine:false,chk:{},setupMsg:'',
     prevMine:false,prevOver:G.over,online:!!(G.solo||G.box),helloOk:!!(G.solo||G.box),lost:false});
   helloSent=false; sentUpTo=Infinity;
   $('lobby').style.display='none'; $('game').style.display='block';
   buildPalette(); render();
-  if(G.box) boxStart(G.box.code);
+  if(G.box&&!G.box.gone) boxStart(G.box.code);
 }
 function showResume(){
   const s=loadSave(), el=$('resumeCard');
@@ -1111,15 +1395,72 @@ function showResume(){
   const ok=s.version===VERSION;
   const ph=s.G.over?'partie terminée':({rules:'choix des règles',setup:'placement des gemmes',play:'partie en cours'}[s.G.phase]||'partie');
   let d=''; try{ d=new Date(s.t).toLocaleString('fr-FR',{dateStyle:'short',timeStyle:'short'}); }catch(e){}
-  const who=s.G.solo?'Énigme en solo':(s.G.box?'Partie en ligne ('+(s.role==='host'?"vous l'aviez créée":"vous l'aviez rejointe")+')':(s.role==='host'?'Vous aviez créé la partie':'Vous aviez rejoint la partie'));
+  const who=s.G.solo?(s.G.daily?`Énigme du jour (${dateFr(s.G.daily)})`:'Énigme en solo'):(s.G.box?'Partie en ligne ('+(s.G.box.gone?'supprimée de la boîte aux lettres, consultation seule':(s.role==='host'?"vous l'aviez créée":"vous l'aviez rejointe"))+')':(s.role==='host'?'Vous aviez créé la partie':'Vous aviez rejoint la partie'));
   $('resumeInfo').textContent=who+` (${ph}${d?', dernière action le '+d:''}). `+
-    (ok?(s.G.solo?`${s.G.actions||0} action${(s.G.actions||0)>1?'s':''} utilisée${(s.G.actions||0)>1?'s':''}.`:s.G.box?"À la reprise, vos coups en attente sont envoyés et ceux de l'adversaire sont lus automatiquement.":(s.role==='host'?"À la reprise, vous lancerez l'invitation de reconnexion.":"À la reprise, vous répondrez à l'invitation du créateur.")):
+    (ok?(s.G.solo?`${s.G.actions||0} action${(s.G.actions||0)>1?'s':''} utilisée${(s.G.actions||0)>1?'s':''}.`:s.G.box?(s.G.box.gone?"Elle n'est plus jouable.":"À la reprise, vos coups en attente sont envoyés et ceux de l'adversaire sont lus automatiquement."):(s.role==='host'?"À la reprise, vous lancerez l'invitation de reconnexion.":"À la reprise, vous répondrez à l'invitation du créateur.")):
         "Cette sauvegarde vient d'une autre version du jeu et ne peut pas être reprise.");
   $('btnResume').hidden=!ok;
 }
 $('btnResume').onclick=()=>{ const s=loadSave(); if(s&&s.version===VERSION) restore(s); };
 $('btnDropSave').onclick=async()=>{ if(await askConfirm('Supprimer la partie sauvegardée ?','Supprimer')){ dropSave(); newConfirmed=false; showResume(); } };
 $('btnLink').onclick=forceReconnect;
+
+// ---------- Export et import de la sauvegarde ----------
+function backupMsg(t){ $('backupMsg').textContent=t; $('backupCard').open=true; }
+function exportPayload(){
+  const s=loadSave(); if(!s) return null;
+  return JSON.stringify({app:'orapamine',format:1,exported:new Date().toISOString(),save:s});
+}
+async function doExport(say){
+  const txt=exportPayload();
+  if(!txt){ say('Aucune partie sauvegardée à exporter.'); return; }
+  const name='orapamine-sauvegarde-'+new Date().toISOString().slice(0,10)+'.json';
+  const file=new File([txt],name,{type:'application/json'});
+  try{
+    if(navigator.share&&navigator.canShare&&navigator.canShare({files:[file]})){
+      await navigator.share({files:[file],title:'Sauvegarde Orapa Mine'});
+      say('Sauvegarde exportée.'); return;
+    }
+  }catch(e){ if(e&&e.name==='AbortError') return; }   // partage annulé : rien à faire
+  const a=document.createElement('a'); a.href=URL.createObjectURL(file); a.download=name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+  say('Fichier téléchargé : '+name+". S'il n'apparaît pas, utilisez « Copier le texte ».");
+}
+async function doExportCopy(say,fallback){
+  const txt=exportPayload();
+  if(!txt){ say('Aucune partie sauvegardée à exporter.'); return; }
+  try{ await navigator.clipboard.writeText(txt); say("Sauvegarde copiée. Collez-la dans un message ou une note, puis dans « Importer » sur l'autre appareil."); }
+  catch(e){ fallback(txt); }
+}
+$('btnExport').onclick=()=>doExport(backupMsg);
+$('btnExportCopy').onclick=()=>doExportCopy(backupMsg,txt=>{ $('impText').value=txt; $('impText').select(); backupMsg('Copie automatique impossible : le texte est dans la zone ci-dessous, sélectionnez-le et copiez-le.'); });
+// Depuis la partie : mêmes fonctions, retour par message en bas d'écran.
+$('btnExportGame').onclick=()=>doExport(showToast);
+$('btnExportGameCopy').onclick=()=>doExportCopy(showToast,()=>showToast("Copie impossible ici : utilisez « Exporter la sauvegarde »."));
+async function importText(txt){
+  if(!txt||!txt.trim()){ backupMsg('Rien à importer.'); return; }
+  if(txt.length>3000000){ backupMsg('Fichier trop gros pour une sauvegarde.'); return; }
+  let o; try{ o=JSON.parse(txt); }catch(e){ backupMsg("Ce n'est pas une sauvegarde Orapa Mine (texte illisible)."); return; }
+  const sv=o&&o.app==='orapamine'&&o.save?o.save:null;
+  const g=sv&&sv.G;
+  if(!sv||!g||(sv.role!=='host'&&sv.role!=='guest')||!Array.isArray(g.notes)||g.notes.length!==ROWS||!g.gid){ backupMsg("Ce fichier n'est pas une sauvegarde Orapa Mine."); return; }
+  if(sv.version!==VERSION){ backupMsg(`Cette sauvegarde vient d'une autre version du jeu (${sv.version||'inconnue'}) et ne peut pas être reprise.`); return; }
+  const cur=loadSave();
+  if(cur&&!cur.G.over&&!await askConfirm("Une partie sauvegardée est en cours. L'importer la remplacera. Continuer ?",'Remplacer')) return;
+  try{ localStorage.setItem(SAVE_KEY,JSON.stringify(sv)); }
+  catch(e){ backupMsg("Le navigateur refuse d'enregistrer la sauvegarde (stockage bloqué)."); return; }
+  newConfirmed=false; showResume();
+  backupMsg('Sauvegarde importée. Touchez « Reprendre la partie » en haut de la page.');
+  $('impText').value='';
+}
+$('impFile').onchange=async()=>{
+  const f=$('impFile').files&&$('impFile').files[0]; if(!f) return;
+  let txt=''; try{ txt=await f.text(); }catch(e){ backupMsg('Lecture du fichier impossible.'); return; }
+  $('impFile').value='';
+  await importText(txt);
+};
+$('btnImport').onclick=()=>importText($('impText').value);
 
 // ---------- Événements ----------
 function buildPalette(){
@@ -1538,27 +1879,28 @@ async function boxStart(code){
   me.key=d.key; me.rh=d.rh;
   const loop=async()=>{
     if(BX!==me) return;
-    if(!document.hidden) await boxPoll();
-    if(BX===me) me.timer=setTimeout(loop,me.err?6000:2000);
+    if(!document.hidden||notifOn()) await boxPoll();   // en arrière-plan, seulement si les notifications sont activées
+    if(BX===me) me.timer=setTimeout(loop,me.err?6000:(document.hidden?15000:2000));
   };
   boxFlush(); loop();
 }
 async function boxFlush(){
-  const me=BX; if(!me||!me.key||me.sending||G.lost) return;
+  const me=BX; if(!me||!me.key||me.sending||G.lost||(G.box&&G.box.gone)) return;
   me.sending=true;
   try{
     while(BX===me&&G.outbox.length&&!G.lost){
       const e=G.outbox[0], k=pad6(e.q);
-      const sealed=await boxSeal({v:BOXV,q:e.q,a:G.lastRecv,p:e.p},`${me.rh}|${role}|${k}`);
+      const sealed=await boxSeal({v:BOXV,q:e.q,a:G.lastRecv,p:e.p,t:Date.now()},`${me.rh}|${role}|${k}`);
       await fb('PUT',`/g/${me.rh}/${role}/${k}`,sealed);
       G.outbox=G.outbox.filter(x=>x.q!==e.q);   // écrit : la base le garde, inutile de le renvoyer
+      if(G.box) G.box.last=Date.now();
       save(); me.err=null; me.lastOk=Date.now();
     }
   }catch(err){ me.err=err; clearTimeout(me.retry); me.retry=setTimeout(boxFlush,4000); }
   me.sending=false; boxRender();
 }
 async function boxPoll(){
-  const me=BX; if(!me||!me.key||me.polling||G.lost) return;
+  const me=BX; if(!me||!me.key||me.polling||G.lost||(G.box&&G.box.gone)) return;
   me.polling=true;
   try{
     for(let round=0;round<20&&BX===me&&!G.lost;round++){
@@ -1576,6 +1918,7 @@ async function boxPoll(){
         catch(e){ me.bad="Un message de l'adversaire est illisible (code différent ?). Vérifiez que vous avez le même code."; break; }
         me.bad=null;
         if(m.v!==BOXV){ versionMismatch(m.v); break; }
+        if(G.box) G.box.last=Math.max(G.box.last||0,m.t||Date.now());
         onIncoming({q:m.q,a:m.a,p:m.p}); got++;
         if(BX!==me||G.lost) break;
       }
@@ -1583,12 +1926,24 @@ async function boxPoll(){
     }
   }catch(err){ me.err=err; }
   me.polling=false; boxRender();
+  boxAfterPoll(me);
 }
 function boxRender(){
   const card=$('boxCard');
   if(!G.box){ card.hidden=true; return; }
   card.hidden=false;
   $('boxCode').textContent=fmtCode(G.box.code);
+  const gone=G.box.gone;
+  ['boxCodeLab','boxCodeP','boxBtns'].forEach(i=>{ $(i).hidden=!!gone; });
+  boxByeRender();
+  if(gone){
+    $('boxSum').textContent='· supprimée';
+    $('boxStat').textContent={me:'Vous avez supprimé cette partie de la boîte aux lettres.',both:'La partie a été supprimée de la boîte aux lettres : vous avez tous les deux terminé.',
+      opp:"Votre adversaire a supprimé cette partie de la boîte aux lettres. Elle n'est plus jouable, mais vous pouvez encore la consulter.",
+      idle:'Partie supprimée de la boîte aux lettres : plus de 7 jours sans activité.'}[gone]||'Partie supprimée de la boîte aux lettres.';
+    if(!G.over){ $('status').textContent='Partie supprimée'; $('sub').textContent=$('boxStat').textContent; }
+    return;
+  }
   const pend=G.outbox.length, err=BX&&BX.err;
   let sum, stat;
   if(!BX||!BX.key){ sum='· préparation…'; stat=BX&&BX.err?boxErrText(BX.err):'Préparation de la boîte aux lettres…'; }
@@ -1596,15 +1951,77 @@ function boxRender(){
   else {
     sum=pend?'· envoi en cours…':'· connectée';
     const t=BX.lastOk?new Date(BX.lastOk).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit',second:'2-digit'}):'';
-    stat=t?`Dernière vérification à ${t}. Le jeu relit la boîte toutes les 2 secondes tant qu'il est ouvert.`:'';
+    stat=t?`Dernière vérification à ${t}. Le jeu relit la boîte toutes les 2 secondes tant qu'il est ouvert${notifOn()?' (toutes les 15 secondes en arrière-plan)':''}.`:'';
   }
   if(BX&&BX.bad) stat=BX.bad;
   else if(role==='host'&&G.lastRecv===0&&!err) stat="En attente de l'adversaire : donnez-lui le code ci-dessus. "+stat;
   $('boxSum').textContent=sum; $('boxStat').textContent=stat;
 }
+let byeOpened=false;   // la carte s'ouvre d'elle-même une fois en fin de partie, pour que le bouton soit visible
+function boxByeRender(){
+  const b=$('btnBoxBye'), note=$('boxByeNote');
+  if(!G.box||G.box.gone){ b.hidden=true; note.hidden=true; return; }
+  if(!G.over){ byeOpened=false; b.hidden=false; b.disabled=false; b.textContent='Abandonner et supprimer la partie en ligne'; note.hidden=true; return; }
+  if(!G.oppLayout){ b.hidden=true; note.hidden=true; return; }   // on attend de voir la mine de l'adversaire
+  b.hidden=false; note.hidden=false;
+  if(!byeOpened){ byeOpened=true; $('boxCard').open=true; }
+  if(G.box.byeRecv){ b.disabled=false; b.textContent="Supprimer la partie en ligne"; note.textContent="Votre adversaire a terminé : tout le monde a lu la fin de la partie."; }
+  else if(G.box.byeSent){ b.disabled=true; b.textContent="En attente de l'adversaire pour supprimer…"; note.textContent="La partie sera supprimée dès que votre adversaire aura terminé aussi, ou après 7 jours sans activité."; }
+  else { b.disabled=false; b.textContent='Terminer et supprimer la partie en ligne'; note.textContent="Pour une revanche, ne touchez pas à ce bouton. La partie est supprimée dès que vous avez tous les deux terminé, ou après 7 jours sans activité."; }
+}
+function boxMarkGone(how){
+  if(!G.box||G.box.gone) return;
+  G.box.gone=how; G.outbox=[]; boxStop(); render();
+}
+async function boxRoomId(){
+  if(BX&&BX.rh) return BX.rh;
+  return (await boxDerive(G.box.code)).rh;
+}
+async function boxDeleteRoom(auto,how){
+  if(!G.box||G.box.gone) return false;
+  try{
+    const rh=await boxRoomId();
+    await fb('DELETE',`/g/${rh}`);
+  }catch(err){
+    if(BX) BX.err=err;
+    boxRender();
+    if(!auto) showToast('Suppression impossible pour le moment : '+boxErrText(err));
+    return false;
+  }
+  boxMarkGone(how||'me');
+  return true;
+}
+// Après chaque lecture : fin de partie à deux, dossier disparu, puis ménage une fois par ouverture.
+async function boxAfterPoll(me){
+  if(BX!==me||!G.box||G.box.gone||me.err) return;
+  if(G.box.byeSent&&G.box.byeRecv){ await boxDeleteRoom(true,'both'); return; }
+  if(!me.checkedGone||Date.now()-me.checkedGone>30000){
+    me.checkedGone=Date.now();
+    if(G.seqOut>=1&&!G.outbox.some(x=>x.q===1)){
+      try{
+        const first=await fb('GET',`/g/${me.rh}/${role}/${pad6(1)}`);
+        if(BX!==me) return;
+        if(first===null){ boxMarkGone(G.over&&G.box.byeSent?'both':'opp'); return; }
+      }catch(e){}
+    }
+  }
+  if(!me.housekept){ me.housekept=true; await boxHousekeeping(me); }
+}
+async function boxHousekeeping(me){
+  if(!G.box||G.box.gone) return;
+  const days=(Date.now()-(G.box.last||Date.now()))/86400000;
+  if(days<=7) return;
+  if(G.over){
+    if(await boxDeleteRoom(true,'idle')) showToast('Partie en ligne supprimée : plus de 7 jours sans activité.');
+    return;
+  }
+  const yes=await askConfirm(`Aucune activité sur cette partie en ligne depuis ${Math.floor(days)} jours. La supprimer de la boîte aux lettres ? Votre adversaire ne pourra plus la reprendre.`,'Supprimer');
+  if(BX!==me||!G.box||G.box.gone) return;
+  if(yes) await boxDeleteRoom(false,'me'); else { G.box.last=Date.now(); commit(); }
+}
 function boxLobbyMsg(t){ $('boxLobbyMsg').textContent=t; }
 function boxEnter(code,rh){
-  G.box={code}; G.gid='box-'+rh.slice(0,16); G.online=true; G.helloOk=true; G.met=true;
+  G.box={code,last:Date.now()}; G.gid='box-'+rh.slice(0,16); G.online=true; G.helloOk=true; G.met=true;
   newGame();
   $('lobby').style.display='none'; $('game').style.display='block';
   buildPalette();
@@ -1673,6 +2090,18 @@ if(navigator.share){
     navigator.share({title:'Orapa Mine',text:`Code de la partie Orapa Mine : ${fmtCode(G.box.code)}\n${url}`}).catch(()=>{});
   };
 }
+$('btnBoxBye').onclick=async()=>{
+  if(!G.box||G.box.gone) return;
+  if(!G.over){
+    if(await askConfirm("Abandonner la partie et la supprimer de la boîte aux lettres ? Votre adversaire ne pourra plus la reprendre.",'Supprimer')) await boxDeleteRoom(false,'me');
+    return;
+  }
+  if(!G.oppLayout) return;
+  if(G.box.byeRecv){ await boxDeleteRoom(false,'both'); return; }
+  if(G.box.byeSent) return;
+  G.box.byeSent=true; post({t:'bye'}); render(); commit();
+  showToast("Votre adversaire sera prévenu. La partie sera supprimée dès qu'il aura terminé aussi.");
+};
 $('btnBoxSync').onclick=()=>{ if(BX){ BX.err=null; boxFlush(); boxPoll(); showToast('Boîte aux lettres actualisée.'); } };
 document.addEventListener('visibilitychange',()=>{ if(!document.hidden&&BX){ boxFlush(); boxPoll(); } });
 window.addEventListener('online',()=>{ if(BX){ boxFlush(); boxPoll(); } });
@@ -1680,6 +2109,8 @@ window.addEventListener('online',()=>{ if(BX){ boxFlush(); boxPoll(); } });
 wireManual('m',true);
 wireManual('rc',false);
 showResume();
+notifInit();
+renderStats(); renderDaily();
 buildPalette();
 
 // ---------- Application web : hors ligne et installation ----------
