@@ -204,7 +204,6 @@ button.main{background:var(--accent);color:var(--onaccent);border-color:var(--ac
     <div class="row"><button class="main" id="btnBoxHost">Créer une partie en ligne</button></div>
     <div class="row"><input id="boxCodeIn" class="grow" placeholder="Code de l'autre" maxlength="20" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false"><button id="btnBoxJoin">Rejoindre</button></div>
     <p id="boxLobbyMsg" class="muted"></p>
-    <div class="row"><button id="btnBoxTest">Tester la boîte aux lettres</button></div>
   </div>
   <div class="card" id="direct">
     <h2>Partie en direct</h2>
@@ -249,22 +248,26 @@ button.main{background:var(--accent);color:var(--onaccent);border-color:var(--ac
     <div class="row"><button id="btnImport">Importer le texte collé</button></div>
     <p id="backupMsg" class="muted" style="margin:4px 0 0"></p>
   </details>
-  <details class="card" id="pushCard" hidden>
-    <summary><strong>Notification application fermée (essai)</strong></summary>
-    <p>Sur iPhone, ouvrez le jeu depuis l'icône de l'écran d'accueil. Commencez par l'essai immédiat.</p>
-    <div class="row"><button id="btnPushNow">Essai immédiat</button><button id="btnPushLater">Dans 15 secondes</button></div>
-    <p id="pushMsg" role="status"></p>
-  </details>
   <details class="card" id="statsCard">
     <summary>Statistiques</summary>
     <div id="statsBody" style="margin-top:8px"></div>
     <p class="muted" style="margin:8px 0;font-size:13px">Ces chiffres restent dans ce navigateur : ils ne sont ni envoyés ni partagés, et ne suivent pas une sauvegarde importée.</p>
     <div class="row"><button id="btnStatsReset">Remettre à zéro</button></div>
   </details>
+  <details class="card" id="advCard">
+    <summary>Paramètres avancés (tests)</summary>
+    <div class="row"><button id="btnBoxTest">Tester la boîte aux lettres</button></div>
+    <p id="boxTestMsg" class="muted" role="status"></p>
+    <div id="pushTests" hidden>
+      <p class="muted">Notification application fermée. Sur iPhone, ouvrez le jeu depuis l'icône de l'écran d'accueil.</p>
+      <div class="row"><button id="btnPushNow">Notification immédiate</button><button id="btnPushLater">Dans 15 secondes</button></div>
+      <p id="pushMsg" role="status"></p>
+    </div>
+  </details>
 </section>
 
 <section id="game">
-  <div class="card"><strong id="status"></strong><span id="sub" class="muted"></span><div id="counter" class="muted" style="font-size:13px;margin-top:4px"></div><button id="btnLink" class="linkbtn" hidden>Connexion en panne ? Se reconnecter</button></div>
+  <div class="card"><strong id="status"></strong><span id="sub" class="muted"></span><div id="counter" class="muted" style="font-size:13px;margin-top:4px"></div><button id="btnLink" class="linkbtn" hidden>Connexion en panne ? Se reconnecter</button><div class="row" id="pushRow" style="margin:8px 0 0" hidden><button id="btnPushGame"></button></div></div>
   <details class="card" id="boxCard" hidden>
     <summary><strong>Partie en ligne</strong> <span id="boxSum" class="muted"></span></summary>
     <p id="boxCodeLab" class="muted" style="margin:8px 0 2px">Code de la partie (à donner une seule fois à l'adversaire) :</p>
@@ -627,7 +630,9 @@ const G={layout:null,notes:null,rays:[],log:[],turn:null,waiting:false,over:fals
   // mode solo : mine cachée par l'ordinateur, score = nombre d'actions
   solo:false,hidden:null,actions:0,
   // partie en ligne par boîte aux lettres : {code} ou null
-  box:null};
+  box:null,
+  // adresses de notification annoncées pour cette partie (la mienne, celle de l'autre)
+  myPush:'',oppPush:''};
 
 function newGame(){
   G.notes=Array.from({length:ROWS},()=>Array(COLS).fill(null));
@@ -794,6 +799,7 @@ function handleMsg(m){
     }
     case 'rematch': G.oppRematch=true; tryRematch(); break;
     case 'name': G.oppName=cleanName(m.name); break;
+    case 'push': G.oppPush=typeof m.ep==='string'&&m.ep.length<1000&&m.ep.startsWith('https://')?m.ep:''; break;
     case 'askRes': {
       G.asks.push({r:m.r,c:m.c,col:m.col});
       addLog(`Case ${cellName(m.r,m.c)} : ${m.col?GEMNAME[m.col]:'vide'}`);
@@ -1388,6 +1394,7 @@ $('rpTabMine').onclick=()=>{ rpStop(); RP.tab='mine'; RP.i=0; renderReplay(); };
 
 // Affichage complet : vue du jeu, bandeau de reconnexion, puis sauvegarde automatique.
 function render(){
+  pushRender();
   renderView();
   const off=!!(G.notes&&role&&G.gid&&!G.online&&!G.lost);
   $('reconCard').hidden=!off;
@@ -1410,7 +1417,7 @@ const SLOT=new URLSearchParams(location.search).get('slot')||'';
 const SAVE_KEY='orapamine-save'+(SLOT?'-'+SLOT:'');
 const PERSIST=['gid','met','seqOut','lastRecv','outbox','layout','notes','rays','asks','log','turn','waiting','over','winner',
   'myName','oppName','attempts','oppAttempts','oppLayout','reveal','phase','placed','ready','oppReady','myExt','oppExt','ext',
-  'rulesOk','oppRulesOk','myRematch','oppRematch','sel','solo','hidden','actions','box','oppRays','oppAskN','daily','statsDone'];
+  'rulesOk','oppRulesOk','myRematch','oppRematch','sel','solo','hidden','actions','box','oppRays','oppAskN','daily','statsDone','myPush','oppPush'];
 function save(){
   if(!role||!G.gid||G.lost||!G.notes) return;
   try{
@@ -1435,7 +1442,7 @@ async function okToStartNew(){
 }
 function restore(s){
   role=s.role;
-  Object.assign(G,{myName:'',oppName:'',solo:false,hidden:null,actions:0,box:null,oppRays:[],oppAskN:0,daily:null,statsDone:true},s.G);   // statsDone:true pour les anciennes sauvegardes, déjà jouées avant les statistiques
+  Object.assign(G,{myName:'',oppName:'',solo:false,hidden:null,actions:0,box:null,oppRays:[],oppAskN:0,daily:null,statsDone:true,myPush:'',oppPush:''},s.G);   // statsDone:true pour les anciennes sauvegardes, déjà jouées avant les statistiques
   setExtensions(G.ext);
   Object.assign(G,{selG:null,cur:null,hover:null,mode:G.solo?'ray':'note',showMine:false,chk:{},setupMsg:'',
     prevMine:false,prevOver:G.over,online:!!(G.solo||G.box),helloOk:!!(G.solo||G.box),lost:false});
@@ -2079,7 +2086,7 @@ async function boxStart(code){
     if(!document.hidden||notifOn()) await boxPoll();   // en arrière-plan, seulement si les notifications sont activées
     if(BX===me) me.timer=setTimeout(loop,me.err?6000:(document.hidden?15000:2000));
   };
-  boxFlush(); loop();
+  boxFlush(); loop(); pushSync();
 }
 async function boxFlush(){
   const me=BX; if(!me||!me.key||me.sending||G.lost||(G.box&&G.box.gone)) return;
@@ -2090,6 +2097,7 @@ async function boxFlush(){
       const sealed=await boxSeal({v:BOXV,q:e.q,a:G.lastRecv,p:e.p,t:Date.now()},`${me.rh}|${role}|${k}`);
       await fb('PUT',`/g/${me.rh}/${role}/${k}`,sealed);
       G.outbox=G.outbox.filter(x=>x.q!==e.q);   // écrit : la base le garde, inutile de le renvoyer
+      if(pushWanted(e.p)) pushPing();
       if(G.box) G.box.last=Date.now();
       save(); me.err=null; me.lastOk=Date.now();
     }
@@ -2126,6 +2134,7 @@ async function boxPoll(){
   boxAfterPoll(me);
 }
 function boxRender(){
+  pushRender();
   const card=$('boxCard');
   if(!G.box){ card.hidden=true; return; }
   card.hidden=false;
@@ -2218,6 +2227,7 @@ async function boxHousekeeping(me){
 }
 function boxLobbyMsg(t){ $('boxLobbyMsg').textContent=t; }
 function boxEnter(code,rh){
+  G.myPush=''; G.oppPush='';
   G.box={code,last:Date.now()}; G.gid='box-'+rh.slice(0,16); G.online=true; G.helloOk=true; G.met=true;
   newGame();
   $('lobby').style.display='none'; $('game').style.display='block';
@@ -2266,16 +2276,17 @@ $('btnBoxJoin').onclick=async()=>{
   }catch(e){ boxLobbyMsg(boxErrText(e)); }
   b.disabled=false;
 };
+const boxTestMsg=t=>{ $('boxTestMsg').textContent=t; };
 $('btnBoxTest').onclick=async()=>{
-  boxLobbyMsg('Test en cours…');
+  boxTestMsg('Test en cours…');
   const room='0'.repeat(32), path=`/g/${room}/host/000001`;
   try{
     await fb('PUT',path,'test');
     const back=await fb('GET',path);
     await fb('DELETE',path);
     const gone=await fb('GET',path);
-    boxLobbyMsg(back==='test'&&gone===null?'Boîte aux lettres opérationnelle : écriture, lecture et suppression réussies.':'Réponse inattendue de la base : '+JSON.stringify(back));
-  }catch(e){ boxLobbyMsg('Échec : '+boxErrText(e)+(e.status?` (HTTP ${e.status})`:(e.name?` (${e.name})`:''))); }
+    boxTestMsg(back==='test'&&gone===null?'Boîte aux lettres opérationnelle : écriture, lecture et suppression réussies.':'Réponse inattendue de la base : '+JSON.stringify(back));
+  }catch(e){ boxTestMsg('Échec : '+boxErrText(e)+(e.status?` (HTTP ${e.status})`:(e.name?` (${e.name})`:''))); }
 };
 $('btnBoxCopy').onclick=async()=>{
   if(!G.box) return;
@@ -2334,25 +2345,89 @@ notifInit();
 // Essai des notifications « application fermée ». En local, l'adresse se donne par ?push=.
 const PUSH_URL=/^(localhost|127\.0\.0\.1)$/.test(location.hostname)?(new URLSearchParams(location.search).get('push')||''):'https://orapa-push.simon-bignon.workers.dev/';
 const PUSH_KEY='BFXc_9bJ-4isNgnjYH6_DKGcokCrDDeua888altp0yPom-RI77qDKeYWpEoYHl2VcA0ZyuxpDlINQxT4yqvaNxU';
-async function pushTest(later){
-  const say=t=>{ $('pushMsg').textContent=t; };
-  if(!('serviceWorker' in navigator)||!('PushManager' in window)||!('Notification' in window)){ say('Notifications indisponibles ici. Sur iPhone, ouvrez le jeu depuis l\'icône de l\'écran d\'accueil.'); return; }
+const PUSH_PREF='orapamine-push';
+const pushPref=()=>{ try{ return localStorage.getItem(PUSH_PREF)==='1'; }catch(e){ return false; } };
+const setPushPref=v=>{ try{ localStorage.setItem(PUSH_PREF,v?'1':'0'); }catch(e){} };
+const pushAble=()=>'serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window;
+const PUSH_NO='Notifications indisponibles ici. Sur iPhone, ouvrez le jeu depuis l\'icône de l\'écran d\'accueil.';
+async function pushSubscribe(){
+  const reg=await navigator.serviceWorker.ready;
+  const raw=Uint8Array.from(atob(PUSH_KEY.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
+  return await reg.pushManager.getSubscription()||await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:raw});
+}
+async function pushSend(endpoint,later){
+  const r=await fetch(PUSH_URL,{method:'POST',keepalive:true,headers:{'Content-Type':'application/json'},body:JSON.stringify({endpoint,later})});
+  return r.json();
+}
+// Coups qui demandent à l'autre d'ouvrir le jeu. Les réponses automatiques (couleur, sortie) ne préviennent pas.
+function pushWanted(p){
+  switch(p.t){
+    case 'ray': case 'ask': case 'guess': return true;
+    case 'guessRes': return !!(p.ok||p.out);
+    case 'rulesOk': return !G.oppRulesOk;
+    case 'ready': return !G.oppReady;
+    case 'start': return p.first!==role;
+    case 'rematch': return !G.oppRematch;
+    default: return false;
+  }
+}
+function pushPing(){
+  const ep=G.oppPush;
+  if(!PUSH_URL||!ep) return;
+  pushSend(ep,false).then(o=>{ if((o.status===404||o.status===410)&&G.oppPush===ep){ G.oppPush=''; save(); } }).catch(()=>{});
+}
+// Annonce à l'autre joueur l'adresse à prévenir, seulement quand elle change.
+async function pushSync(){
+  if(!PUSH_URL||!G.box||G.box.gone) return;
+  const gid=G.gid; let want='';
+  if(pushPref()&&pushAble()&&Notification.permission==='granted'){
+    try{ want=(await pushSubscribe()).endpoint; }catch(e){ return; }
+  }
+  if(G.gid!==gid||!G.box||G.box.gone) return;
+  if(want!==(G.myPush||'')){ G.myPush=want; post({t:'push',ep:want}); commit(); }
+  pushRender();
+}
+const pushIsOn=()=>pushPref()&&!!G.myPush;
+function pushRender(){
+  const row=$('pushRow'); if(!row) return;
+  row.hidden=!(PUSH_URL&&G.box&&!G.box.gone&&!G.solo&&!G.lost);
+  $('btnPushGame').textContent=pushIsOn()?'Ne plus me prévenir':'Me prévenir quand c\'est à moi';
+}
+$('btnPushGame').onclick=async()=>{
+  if(pushIsOn()){
+    setPushPref(false);
+    // Résilier l'abonnement coupe aussi les notifications des autres parties.
+    try{ const sub=await (await navigator.serviceWorker.ready).pushManager.getSubscription(); if(sub) await sub.unsubscribe(); }catch(e){}
+    await pushSync(); showToast('Notifications coupées.'); return;
+  }
+  if(!pushAble()){ showToast(PUSH_NO); return; }
   try{
     // La demande d'autorisation doit suivre directement le toucher (iPhone).
+    if(await Notification.requestPermission()!=='granted'){ showToast('Autorisation refusée : vérifiez les réglages de notification du téléphone.'); return; }
+    await pushSubscribe();
+  }catch(e){ showToast('Échec : '+(e&&e.message||e)); return; }
+  setPushPref(true); await pushSync();
+  showToast('Vous serez prévenu quand ce sera à vous, même application fermée.');
+};
+// À l'ouverture du jeu, les notifications affichées n'ont plus d'objet.
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden||!navigator.serviceWorker||!navigator.serviceWorker.getRegistration) return;
+  navigator.serviceWorker.getRegistration().then(r=>r&&r.getNotifications&&r.getNotifications({tag:'orapamine-turn'})).then(l=>(l||[]).forEach(n=>n.close())).catch(()=>{});
+});
+async function pushTest(later){
+  const say=t=>{ $('pushMsg').textContent=t; };
+  if(!pushAble()){ say(PUSH_NO); return; }
+  try{
     if(await Notification.requestPermission()!=='granted'){ say('Autorisation refusée : vérifiez les réglages de notification du téléphone.'); return; }
     say('Préparation…');
-    const reg=await navigator.serviceWorker.ready;
-    const raw=Uint8Array.from(atob(PUSH_KEY.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
-    const sub=await reg.pushManager.getSubscription()||await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:raw});
-    const r=await fetch(PUSH_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({endpoint:sub.endpoint,later})});
-    const o=await r.json();
+    const o=await pushSend((await pushSubscribe()).endpoint,later);
     if(!o.ok){ say('Échec de l\'envoi : '+(o.error||('réponse '+o.status+' '+(o.detail||'')))); return; }
     say(later?'Demande envoyée. Fermez le jeu maintenant, la notification part dans 15 secondes.':'Envoyée. Elle doit apparaître dans quelques secondes.');
   }catch(e){ say('Échec : '+(e&&e.message||e)); }
 }
 $('btnPushNow').onclick=()=>pushTest(false);
 $('btnPushLater').onclick=()=>pushTest(true);
-$('pushCard').hidden=!PUSH_URL;
+$('pushTests').hidden=!PUSH_URL;
 renderStats(); renderDaily();
 buildPalette();
 

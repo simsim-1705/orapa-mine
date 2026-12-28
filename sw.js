@@ -19,7 +19,7 @@ self.addEventListener('fetch', e => {
 });
 // Notification reçue du serveur d'envoi, application ouverte ou fermée (sans contenu : aucun coup ni code ne transite).
 self.addEventListener('push', e => {
-  e.waitUntil(self.registration.showNotification('Orapa Mine', { body: 'Notification de test reçue.', icon: 'icons/icon-192.png', tag: 'orapa-push', renotify: true }));
+  e.waitUntil(self.registration.showNotification('Orapa Mine', { body: 'Du nouveau dans votre partie : à vous.', icon: 'icons/icon-192.png', tag: 'orapamine-turn', renotify: true }));
 });
 // Un toucher sur la notification de tour ramène au jeu.
 self.addEventListener('notificationclick', e => {

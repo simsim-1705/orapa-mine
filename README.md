@@ -55,6 +55,7 @@ Chacun place ses gemmes à la main, par glisser-déposer ou en touchant la pièc
 - Revanche sans refaire la connexion.
 - Pseudo affiché chez l'autre joueur (16 caractères au plus, non vérifié), obligatoire en ligne, facultatif en direct et en solo.
 - Plusieurs parties en ligne en même temps, listées à l'accueil avec reprise, suppression et mention « à vous ».
+- Notification « à vous », même application fermée, pour les parties en ligne : bouton « Me prévenir quand c'est à moi » dans la partie, à activer par chacun. Elle passe par un petit serveur Cloudflare (dépôt `orapa-push`) qui ne reçoit que l'adresse de notification, ni coup ni code. Les essais sont dans « Paramètres avancés (tests) ».
 - Lien d'invitation qui remplit le code (le code est placé après « # », il n'est pas envoyé à l'hébergeur).
 - Export de toutes les parties dans un fichier ; à l'import, une copie plus ancienne ne remplace pas une partie plus récente.
 - Statistiques par adversaire, pour les parties terminées à partir de cette version.
