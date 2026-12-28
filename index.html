@@ -94,7 +94,7 @@ svg text{font:12px system-ui,sans-serif;fill:#cbd5e1;text-anchor:middle;dominant
 ol#log{margin:0;padding-left:20px;max-height:260px;overflow:auto}
 ol#log li{margin:2px 0}
 .opt{display:flex;gap:8px;align-items:center;margin:4px 0;cursor:pointer}
-.opt input{width:auto;padding:0;text-transform:none;letter-spacing:0}
+.opt input{flex:none;width:18px;height:18px;margin:0;padding:0;text-transform:none;letter-spacing:0}
 #chkOut{margin-top:8px}
 #chkOut ul{margin:6px 0 0;padding-left:18px;max-height:220px;overflow:auto}
 #chkOut li{margin:2px 0}
@@ -978,15 +978,20 @@ function computeCheck(){
 }
 // ---------- Notification de tour : son et titre de l'onglet ----------
 const BASE_TITLE=document.title;
-let actx=null, flashTimer=null;
+let actx=null, flashTimer=null, beepWanted=0;
+// Sur iPhone, l'audio repasse « suspended » ou « interrupted » après un passage en arrière-plan :
+// on le relance à chaque toucher, et un bip resté muet est rejoué à ce moment-là.
 function ensureAudio(){
   try{
     if(!actx) actx=new (window.AudioContext||window.webkitAudioContext)();
-    if(actx.state==='suspended') actx.resume().catch(()=>{});
+    const late=()=>{ if(beepWanted&&actx.state==='running'){ const recent=Date.now()-beepWanted<60000; beepWanted=0; if(recent) beep(); } };
+    if(actx.state!=='running') actx.resume().then(late).catch(()=>{}); else late();
   }catch(e){}
 }
 function beep(){
-  if(!actx||actx.state!=='running'||!$('sndOn').checked) return;
+  if(!$('sndOn').checked) return;
+  if(!actx||actx.state!=='running'){ beepWanted=Date.now(); if(actx) actx.resume().then(()=>{ if(beepWanted) ensureAudio(); }).catch(()=>{}); return; }
+  beepWanted=0;
   const t0=actx.currentTime;
   [[660,0],[880,.16]].forEach(([f,dt])=>{
     const o=actx.createOscillator(), g=actx.createGain();
@@ -1050,6 +1055,7 @@ function notify(msg){
   flashTimer=setInterval(()=>{on=!on;document.title=on?msg:BASE_TITLE;},900);
 }
 document.addEventListener('click',ensureAudio);
+document.addEventListener('touchend',ensureAudio,{passive:true});
 document.addEventListener('keydown',ensureAudio);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)stopFlash();});
 window.addEventListener('focus',stopFlash);
