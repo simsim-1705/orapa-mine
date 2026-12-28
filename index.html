@@ -143,13 +143,13 @@ button.main{background:var(--accent);color:var(--onaccent);border-color:var(--ac
 #game #status{display:block;font-weight:600}
 #game #boxCard summary strong{font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}
 #game h2{font-size:13px}
-.top h1 span{-webkit-user-select:none;user-select:none;touch-action:manipulation}
+.top h1{-webkit-user-select:none;user-select:none;touch-action:manipulation}
 </style>
 </head>
 <body>
 <main>
 <div class="top">
-  <h1>Orapa Mine <span class="muted" style="font-size:14px">à deux en ligne, ou seul · version <span id="ver"></span></span></h1>
+  <h1>Orapa Mine</h1>
   <div class="topbtns">
     <button id="btnTheme" aria-label="Thème : auto" title="Thème : auto"></button>
     <button id="btnGames" hidden>Jeux</button><button id="btnHome" hidden aria-label="Retour à l'accueil" title="Retour à l'accueil">Accueil</button>
@@ -257,6 +257,7 @@ button.main{background:var(--accent);color:var(--onaccent);border-color:var(--ac
   </details>
   <details class="card" id="advCard" hidden>
     <summary>Mode debug (tests)</summary>
+    <p class="muted" style="font-size:13px">Version des sauvegardes : <span id="ver"></span></p>
     <div class="row"><button id="btnBoxTest">Tester la boîte aux lettres</button></div>
     <p id="boxTestMsg" class="muted" role="status"></p>
     <div id="pushTests" hidden>
@@ -2429,12 +2430,12 @@ async function pushTest(later){
 $('btnPushNow').onclick=()=>pushTest(false);
 $('btnPushLater').onclick=()=>pushTest(true);
 $('pushTests').hidden=!PUSH_URL;
-// Mode debug : cinq touchers rapprochés sur le sous-titre du titre l'activent ou le coupent.
+// Mode debug : cinq touchers rapprochés sur le titre l'activent ou le coupent.
 const DEBUG_KEY='orapamine-debug';
 let debugOn=false, debugTaps=0, debugLast=0;
 try{ debugOn=localStorage.getItem(DEBUG_KEY)==='1'; }catch(e){}
 $('advCard').hidden=!debugOn;
-document.querySelector('.top h1 span').addEventListener('click',()=>{
+document.querySelector('.top h1').addEventListener('click',()=>{
   const now=Date.now(); debugTaps=now-debugLast<1500?debugTaps+1:1; debugLast=now;
   if(debugTaps<5) return;
   debugTaps=0; debugOn=!debugOn;
