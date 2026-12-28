@@ -178,7 +178,8 @@ button.main{background:var(--accent);color:var(--onaccent);border-color:var(--ac
   </div>
   <div class="card">
     <h2>Votre pseudo</h2>
-    <input id="pseudo" maxlength="16" placeholder="Facultatif" autocomplete="nickname">
+    <input id="pseudo" maxlength="16" placeholder="Votre pseudo" autocomplete="nickname">
+    <p id="pseudoMsg" class="muted" style="margin:6px 0 0">Obligatoire pour les parties en ligne, facultatif pour le direct et le solo.</p>
   </div>
   <div class="card" id="gamesCard" hidden>
     <h2>Vos parties en ligne</h2>
@@ -1444,6 +1445,13 @@ const PSEUDO_KEY='orapamine-pseudo';
 const GAMES_KEY='orapamine-games'+(SLOT?'-'+SLOT:'');
 const cleanName=t=>String(t||'').replace(/[<>&]/g,'').replace(/\s+/g,' ').trim().slice(0,16);
 function getPseudo(){ try{ return cleanName($('pseudo').value); }catch(e){ return ''; } }
+// Les parties en ligne demandent un pseudo, pour les distinguer dans la liste.
+function needPseudo(){
+  if(getPseudo()) return true;
+  showToast('Choisissez un pseudo avant de jouer en ligne.');
+  $('pseudo').scrollIntoView({block:'center'}); $('pseudo').focus();
+  return false;
+}
 const oppLow=()=>G.oppName||"l'adversaire";
 const oppCap=()=>G.oppName||'Adversaire';
 // Envoie le pseudo à l'autre joueur, seulement s'il a changé depuis le dernier envoi pour cette partie.
@@ -1508,7 +1516,7 @@ function renderGames(){
     info.append(title,badge,when);
     const go=document.createElement('button'); go.className='main'; go.textContent='Reprendre';
     go.disabled=rec.version!==VERSION;
-    go.onclick=()=>{ const r=loadGames()[rec.gid]; if(!r) return; try{ localStorage.setItem(SAVE_KEY,JSON.stringify(r)); }catch(e){} restore(r); };
+    go.onclick=()=>{ if(!needPseudo()) return; const r=loadGames()[rec.gid]; if(!r) return; try{ localStorage.setItem(SAVE_KEY,JSON.stringify(r)); }catch(e){} restore(r); };
     const del=document.createElement('button'); del.textContent='Supprimer'; del.onclick=()=>removeGame(rec);
     row.append(info,go,del); list.appendChild(row);
   }
@@ -2179,6 +2187,7 @@ async function boxPrecheck(){
   return true;
 }
 $('btnBoxHost').onclick=async()=>{
+  if(!needPseudo()) return;
   if(!(await okToStartNew())) return;
   if(!(await boxPrecheck())) return;
   const b=$('btnBoxHost'); b.disabled=true; boxLobbyMsg('Création de la partie…');
@@ -2197,6 +2206,7 @@ $('btnBoxHost').onclick=async()=>{
   b.disabled=false;
 };
 $('btnBoxJoin').onclick=async()=>{
+  if(!needPseudo()) return;
   const code=normCode($('boxCodeIn').value);
   if(!code){ boxLobbyMsg(`Entrez le code complet : ${CODE_LEN} caractères (lettres et chiffres, sans O, I, L, 0 ni 1).`); return; }
   if(!(await okToStartNew())) return;

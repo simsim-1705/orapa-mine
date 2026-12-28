@@ -53,7 +53,7 @@ Chacun place ses gemmes à la main, par glisser-déposer ou en touchant la pièc
 - Parties à deux en ligne (asynchrone) ou en direct, et énigme en solo.
 - Reprise après fermeture de la page, sauvegarde automatique dans le navigateur, reconnexion après une coupure.
 - Revanche sans refaire la connexion.
-- Pseudo facultatif, affiché chez l'autre joueur (16 caractères au plus, non vérifié).
+- Pseudo affiché chez l'autre joueur (16 caractères au plus, non vérifié), obligatoire en ligne, facultatif en direct et en solo.
 - Plusieurs parties en ligne en même temps, listées à l'accueil avec reprise, suppression et mention « à vous ».
 - Bouton « Jeux » vers le menu, quand celui-ci est publié à la racine de la même adresse.
 - Replay des rayons en fin de partie.
