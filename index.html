@@ -116,6 +116,16 @@ body.dragging,body.dragging *{user-select:none;-webkit-user-select:none;cursor:g
 #toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:70;background:var(--panel);border:1px solid var(--accent);border-radius:10px;padding:10px 14px;max-width:90vw;text-align:center}
 #resumeCard{border:1px solid var(--accent);border-radius:10px;padding:10px 12px;margin-bottom:14px}
 #resumeCard h2{margin-bottom:4px}
+/* Accueil : même disposition que Codenames Duo */
+#lobby{max-width:640px;margin:0 auto}
+#lobby .card{margin:0 0 12px;padding:12px}
+#lobby details.card>summary{margin:0}
+#lobby h2{margin:0 0 8px}
+#lobby .row{margin:8px 0}
+#lobby .grow{flex:1;min-width:0;width:0}
+#lobby input::placeholder{text-transform:none;letter-spacing:0}
+#lobby input[type=file]{display:block;width:100%;max-width:100%}
+button.main{background:var(--accent);color:var(--onaccent);border-color:var(--accent);font-weight:600}
 </style>
 </head>
 <body>
@@ -152,54 +162,32 @@ body.dragging,body.dragging *{user-select:none;-webkit-user-select:none;cursor:g
   </div>
 </div>
 
-<section id="lobby" class="card">
-  <div id="resumeCard" hidden>
+<section id="lobby">
+  <div class="card" id="resumeCard" hidden>
     <h2>Partie sauvegardée</h2>
     <p id="resumeInfo" class="muted" style="margin:0 0 8px"></p>
-    <div class="row" style="margin:0"><button id="btnResume">Reprendre la partie</button><button id="btnDropSave">Supprimer la sauvegarde</button></div>
+    <div class="row" style="margin:0"><button class="main" id="btnResume">Reprendre la partie</button><button id="btnDropSave">Supprimer la sauvegarde</button></div>
   </div>
-  <details id="statsCard" style="margin-bottom:10px">
-    <summary>Statistiques</summary>
-    <div id="statsBody" style="margin-top:8px"></div>
-    <p class="muted" style="margin:8px 0;font-size:13px">Ces chiffres restent dans ce navigateur : ils ne sont ni envoyés ni partagés, et ne suivent pas une sauvegarde importée.</p>
-    <div class="row"><button id="btnStatsReset">Remettre à zéro</button></div>
-  </details>
-  <details id="backupCard" style="margin-bottom:14px">
-    <summary>Sauvegarde : exporter ou importer</summary>
-    <p class="muted" style="margin:8px 0">Le fichier contient votre mine : ne l'envoyez pas à votre adversaire. Ne reprenez une partie que sur un seul appareil à la fois, sinon les deux copies s'écrasent mutuellement.</p>
-    <div class="row"><button id="btnExport">Exporter la sauvegarde</button><button id="btnExportCopy">Copier le texte</button></div>
-    <label class="opt" style="display:block;margin:8px 0 4px">Importer un fichier :<br><input type="file" id="impFile" accept=".json,.txt,application/json,text/plain"></label>
-    <textarea id="impText" rows="3" placeholder="… ou collez ici le texte d'une sauvegarde"></textarea>
-    <div class="row"><button id="btnImport">Importer le texte collé</button></div>
-    <p id="backupMsg" class="muted" style="margin:4px 0 0"></p>
-  </details>
-  <div id="installBox" hidden>
+  <div class="card" id="installBox" hidden>
     <p id="installTxt" class="muted"></p>
     <button id="btnInstall" hidden>Installer l'application</button>
   </div>
-  <div id="boxLobby">
+  <div class="card" id="boxLobby">
     <h2>Partie en ligne</h2>
     <p class="muted" style="margin:0 0 6px">Créez une partie et donnez le code une seule fois à l'autre joueur. Ensuite chacun joue quand il veut : vos coups attendent dans une boîte aux lettres chiffrée, il suffit de rouvrir le jeu pour reprendre.</p>
-    <div class="row"><button id="btnBoxHost">Créer une partie en ligne</button></div>
-    <div class="row"><input id="boxCodeIn" placeholder="CODE DE LA PARTIE" maxlength="20" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false"><button id="btnBoxJoin">Rejoindre</button></div>
+    <div class="row"><button class="main" id="btnBoxHost">Créer une partie en ligne</button></div>
+    <div class="row"><input id="boxCodeIn" class="grow" placeholder="Code de l'autre" maxlength="20" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false"><button id="btnBoxJoin">Rejoindre</button></div>
     <p id="boxLobbyMsg" class="muted"></p>
-    <button id="btnBoxTest" class="linkbtn">Tester la boîte aux lettres</button>
+    <div class="row"><button id="btnBoxTest">Tester la boîte aux lettres</button></div>
   </div>
-  <details id="direct">
-    <summary>Partie en direct (les deux joueurs connectés en même temps)</summary>
-    <p>Créez une partie et donnez le code à l'autre joueur, ou rejoignez avec le code reçu.</p>
-    <div class="row"><button id="btnHost">Créer une partie</button></div>
-    <div class="row"><input id="codeIn" placeholder="CODE" maxlength="4" autocapitalize="characters" autocomplete="off"><button id="btnJoin">Rejoindre</button></div>
+  <div class="card" id="direct">
+    <h2>Partie en direct</h2>
+    <p class="muted">Les deux joueurs sont connectés en même temps.</p>
+    <div class="row"><button id="btnHost">Créer un code court</button></div>
+    <div class="row"><input id="codeIn" class="grow" placeholder="Code à 4 caractères" maxlength="4" autocapitalize="characters" autocomplete="off"><button id="btnJoin">Rejoindre</button></div>
     <p id="lobbyMsg" class="muted"></p>
-  </details>
-  <details>
-    <summary>Règles en bref</summary>
-    <p>Chaque joueur cache 5 gemmes (1 rouge, 1 jaune, 1 bleue, 2 blanches) dans une mine de 10 x 8 cases. Le but est de trouver la position, la forme et l'orientation de toutes les gemmes de l'adversaire.</p>
-    <p>À votre tour, une seule action : envoyer un rayon depuis un repère autour de la grille, numéro ou lettre (l'adversaire donne le repère de sortie et la couleur), demander la couleur d'une case, ou proposer votre solution complète (2 essais maximum, le second raté vous élimine).</p>
-    <p>Un rayon avance en ligne droite. Sur une face droite d'une gemme il repart en arrière, sur une face diagonale il tourne de 90 degrés. À chaque contact il prend la couleur de la gemme, et les couleurs se mélangent (bleu + rouge = violet, etc.). Le résultat ne change pas si la même couleur est touchée plusieurs fois.</p>
-  </details>
-  <details id="manual">
-    <summary>Connexion manuelle (sans serveur, si la connexion automatique échoue)</summary>
+    <details id="manual">
+    <summary>Secours : échange manuel de codes</summary>
     <p><strong>Créateur</strong></p>
     <div class="row"><button id="mHostBtn">1. Créer l'invitation</button></div>
     <textarea id="mOffer" readonly rows="3" placeholder="Invitation à envoyer à l'autre joueur"></textarea>
@@ -210,7 +198,8 @@ body.dragging,body.dragging *{user-select:none;-webkit-user-select:none;cursor:g
     <div class="row"><button id="mJoinBtn">Générer la réponse</button></div>
     <textarea id="mAns" readonly rows="3" placeholder="Réponse à renvoyer au créateur"></textarea>
   </details>
-  <div id="soloBox" style="margin-top:14px;border-top:1px solid var(--line);padding-top:12px">
+  </div>
+  <div class="card" id="soloBox">
     <h2>Jouer seul</h2>
     <p class="muted" style="margin:0 0 8px">L'ordinateur cache une mine et vous la cherchez avec les rayons et les questions. Votre score est le nombre d'actions utilisées (rayons et questions) : plus il est bas, mieux c'est.</p>
     <div class="row"><button id="btnDaily">Énigme du jour</button></div>
@@ -219,6 +208,27 @@ body.dragging,body.dragging *{user-select:none;-webkit-user-select:none;cursor:g
     <label class="opt"><input type="checkbox" id="soloK"> <b>Corps noir</b></label>
     <div class="row"><button id="btnSolo">Lancer une énigme</button></div>
   </div>
+  <details class="card">
+    <summary>Règles en bref</summary>
+    <p>Chaque joueur cache 5 gemmes (1 rouge, 1 jaune, 1 bleue, 2 blanches) dans une mine de 10 x 8 cases. Le but est de trouver la position, la forme et l'orientation de toutes les gemmes de l'adversaire.</p>
+    <p>À votre tour, une seule action : envoyer un rayon depuis un repère autour de la grille, numéro ou lettre (l'adversaire donne le repère de sortie et la couleur), demander la couleur d'une case, ou proposer votre solution complète (2 essais maximum, le second raté vous élimine).</p>
+    <p>Un rayon avance en ligne droite. Sur une face droite d'une gemme il repart en arrière, sur une face diagonale il tourne de 90 degrés. À chaque contact il prend la couleur de la gemme, et les couleurs se mélangent (bleu + rouge = violet, etc.). Le résultat ne change pas si la même couleur est touchée plusieurs fois.</p>
+  </details>
+  <details class="card" id="backupCard">
+    <summary>Sauvegarde : exporter ou importer</summary>
+    <p class="muted" style="margin:8px 0">Le fichier contient votre mine : ne l'envoyez pas à votre adversaire. Ne reprenez une partie que sur un seul appareil à la fois, sinon les deux copies s'écrasent mutuellement.</p>
+    <div class="row"><button id="btnExport">Exporter la sauvegarde</button><button id="btnExportCopy">Copier le texte</button></div>
+    <label class="opt" style="display:block;margin:8px 0 4px">Importer un fichier :<br><input type="file" id="impFile" accept=".json,.txt,application/json,text/plain"></label>
+    <textarea id="impText" rows="3" placeholder="… ou collez ici le texte d'une sauvegarde"></textarea>
+    <div class="row"><button id="btnImport">Importer le texte collé</button></div>
+    <p id="backupMsg" class="muted" style="margin:4px 0 0"></p>
+  </details>
+  <details class="card" id="statsCard">
+    <summary>Statistiques</summary>
+    <div id="statsBody" style="margin-top:8px"></div>
+    <p class="muted" style="margin:8px 0;font-size:13px">Ces chiffres restent dans ce navigateur : ils ne sont ni envoyés ni partagés, et ne suivent pas une sauvegarde importée.</p>
+    <div class="row"><button id="btnStatsReset">Remettre à zéro</button></div>
+  </details>
 </section>
 
 <section id="game">
