@@ -1,0 +1,148 @@
+# Orapa Mine en ligne
+
+Version web d'**Orapa Mine**, un jeu de déduction à deux joueurs. Chacun cache cinq gemmes dans une mine, envoie des rayons depuis le pourtour pour deviner celles de l'adversaire, et le premier qui reconstitue la mine adverse gagne.
+
+Le jeu tient dans un seul fichier (`index.html`, sans dépendance à installer). Il se joue dans le navigateur d'un téléphone ou d'un ordinateur, et peut s'installer comme une application.
+
+Projet personnel, non affilié aux auteurs ni à l'éditeur du jeu de société. Il ne reprend ni règles rédigées ni illustrations officielles.
+
+## Jouer
+
+Ouvrez l'adresse du site (GitHub Pages) sur chaque appareil. Trois façons de jouer :
+
+| Mode | Principe |
+|---|---|
+| **Partie en ligne** | Un joueur crée une partie et donne un code de 12 caractères à l'autre, une seule fois. Ensuite chacun joue quand il veut : les coups attendent dans une boîte aux lettres chiffrée. |
+| **Partie en direct** | Les deux joueurs sont connectés en même temps (connexion directe entre navigateurs, avec un code à 4 caractères ou un échange manuel de codes si le réseau bloque). |
+| **Énigme en solo** | L'ordinateur cache une mine, vous la cherchez seul. Le score est le nombre de rayons et de questions utilisés. |
+
+Le bouton « ? » en haut à droite rappelle le tableau des couleurs et les formes des gemmes.
+
+### Le plateau
+
+La mine fait 10 colonnes sur 8 lignes. Les 36 points d'entrée sont repérés comme sur le plateau d'origine :
+
+- en haut, de 1 à 10 ;
+- à droite, de 11 à 18 ;
+- en bas, de I à R ;
+- à gauche, de A à H.
+
+Une case se nomme par sa ligne et sa colonne, par exemple **C2** (ligne C, colonne 2).
+
+### Un tour
+
+À votre tour, vous faites une seule action :
+
+1. **Envoyer un rayon** depuis un point du pourtour. Le rayon va tout droit, repart en arrière sur une face droite d'une gemme, tourne de 90 degrés sur une face diagonale, et prend la couleur résultant de toutes les gemmes touchées.
+2. **Poser une question sur une case** : l'adversaire répond par la couleur de la gemme qui l'occupe, ou « vide ».
+3. **Proposer votre solution** : deux essais, le second raté vous élimine.
+
+La grille d'annotation sert à noter vos hypothèses. Une case de forme inconnue se marque d'un point. L'option « Vérificateur d'hypothèse » rejoue vos rayons sur votre grille et signale ceux qu'elle contredit.
+
+### Les gemmes
+
+Boîte de base : un grand triangle bleu, un grand triangle blanc, un losange blanc, un parallélogramme rouge et un triangle jaune. Deux extensions sont proposées, activées par un vote des deux joueurs avant le placement :
+
+- **Diamant** : petit triangle transparent, il dévie le rayon sans changer sa couleur.
+- **Corps noir** : deux carrés accolés, il absorbe le rayon.
+
+Chacun place ses gemmes à la main, par glisser-déposer ou en touchant la pièce puis la case. Un bouton « Au hasard » est disponible.
+
+## Fonctions
+
+- Parties à deux en ligne (asynchrone) ou en direct, et énigme en solo.
+- Reprise après fermeture de la page, sauvegarde automatique dans le navigateur, reconnexion après une coupure.
+- Revanche sans refaire la connexion.
+- Pseudo affiché chez l'autre joueur (16 caractères au plus, non vérifié), obligatoire en ligne, facultatif en direct et en solo.
+- Plusieurs parties en ligne en même temps, listées à l'accueil avec reprise, suppression et mention « à vous ».
+- Lien d'invitation qui remplit le code (le code est placé après « # », il n'est pas envoyé à l'hébergeur).
+- Export de toutes les parties dans un fichier ; à l'import, une copie plus ancienne ne remplace pas une partie plus récente.
+- Statistiques par adversaire, pour les parties terminées à partir de cette version.
+- Bouton « Jeux » vers le menu, quand celui-ci est publié à la racine de la même adresse.
+- Replay des rayons en fin de partie.
+- Export et import de la sauvegarde (fichier ou texte collé), à l'accueil et depuis la partie (bloc Options).
+- Compteur d'actions : rayons et questions de chaque joueur en partie à deux, rayons, questions et actions en solo.
+- Statistiques simples (parties jouées, victoires, scores solo, série de jours de l'énigme du jour), conservées dans le navigateur.
+- Énigme du jour : une mine identique pour tout le monde à une date donnée, en règles de base, sans serveur.
+- Notification et vibration quand c'est votre tour, si le jeu reste ouvert en arrière-plan.
+- Thème automatique, clair ou foncé.
+- Application installable (PWA) avec mode hors ligne pour le solo.
+
+## Plusieurs parties en ligne
+
+La liste de l'accueil est mise à jour toutes les 15 secondes tant qu'il est affiché. La lecture ne consomme pas les coups en attente. Les notifications et le son ne concernent que la partie ouverte. L'export porte sur la dernière partie ouverte. Le direct et le solo gardent une seule sauvegarde.
+
+## Énigme du jour
+
+Le bouton « Énigme du jour » de l'accueil lance une énigme solo dont la mine est tirée de la date du jour. Deux joueurs qui l'ouvrent le même jour cherchent donc la même mine, sans aucun échange entre eux.
+
+- Règles de base uniquement, pour que tout le monde joue la même énigme.
+- Le score est le nombre d'actions (rayons et questions). Seule la première tentative de la journée compte. On peut rejouer, sans changer le score enregistré.
+- Le bouton « Copier mon résultat » prépare un texte à envoyer, sans révéler la mine.
+- La date est celle de l'appareil. Près de minuit, ou entre deux fuseaux horaires, deux joueurs peuvent donc avoir des énigmes différentes.
+
+## Statistiques
+
+Elles sont calculées et gardées dans le navigateur (`localStorage`). Elles ne sont ni envoyées ni partagées, ne suivent pas une sauvegarde importée, et disparaissent si le navigateur vide ses données. Un bouton « Remettre à zéro » les efface.
+
+## Installer sur un téléphone
+
+- **Android (Chrome)** : le jeu propose « Installer l'application » à l'accueil, ou via le menu du navigateur.
+- **iPhone (Safari)** : bouton Partager, puis « Sur l'écran d'accueil ». Les notifications ne fonctionnent que dans l'application installée (iOS 16.4 ou plus récent).
+
+Une partie sauvegardée est liée au navigateur ou à l'application où elle a été jouée. Safari et l'application installée ne partagent pas leur stockage.
+
+## Héberger
+
+À la racine du dépôt :
+
+```
+index.html               le jeu
+manifest.webmanifest     description de l'application installable
+sw.js                    service worker (mode hors ligne, mises à jour)
+icons/                   icônes
+firebase-rules.json      règles à coller dans Firebase (non utilisé par le site)
+README.md                ce fichier
+```
+
+Sur GitHub : dépôt public, puis Settings, Pages, « Deploy from a branch », branche `main`, dossier `/ (root)`. L'adresse apparaît après une à deux minutes.
+
+Le service worker charge toujours la dernière version quand le réseau est là. Après une mise à jour, fermer puis rouvrir l'application suffit.
+
+## Parties en ligne : mise en place de Firebase
+
+Le jeu a besoin d'un seul service externe : une base **Firebase Realtime Database** (formule gratuite Spark, sans carte bancaire). Une seule personne la crée, l'autre joueur n'a rien à faire.
+
+1. Créer un projet dans la console Firebase, puis une Realtime Database en mode **verrouillé**, de préférence dans une région européenne.
+2. Onglet **Règles** : coller le contenu de `firebase-rules.json`, puis publier.
+3. Dans `index.html`, remplacer la constante `FB_URL` par l'adresse de votre base (`https://NOM-default-rtdb.REGION.firebasedatabase.app`).
+4. Aucune connexion Firebase (Authentication) n'est utilisée, ni clé d'API : le jeu appelle l'interface REST de la base directement.
+5. À l'accueil, le bouton « Tester la boîte aux lettres » vérifie que tout répond. Un message 401 signifie que les règles ne sont pas publiées.
+
+### Fonctionnement et sécurité
+
+- Le code de partie (12 caractères, environ 60 bits d'aléa) est tiré au hasard. Le jeu en dérive, par PBKDF2 (SHA-256, 100 000 itérations), une clé AES-GCM et l'identifiant de la partie dans la base.
+- Chaque coup est chiffré dans le navigateur avant envoi. Firebase ne voit que des blocs illisibles rangés sous un identifiant secret.
+- **Les mines ne quittent jamais les appareils.** Chaque téléphone calcule la réponse aux rayons et aux questions. L'adversaire doit donc ouvrir le jeu au moins une fois pour répondre à un rayon, et un coup n'est jamais résolu pendant que son téléphone est fermé.
+- La sécurité repose sur le secret du code. Les règles n'authentifient personne : quiconque connaît le code peut lire et écrire dans la partie. Ne le publiez pas.
+- Une partie est supprimée de la base quand les deux joueurs ont cliqué sur « Terminer et supprimer », ou après 7 jours sans activité, mais seulement quand l'un des deux ouvre le jeu (il n'y a pas de minuteur côté serveur).
+- Formule Spark : 1 Go stocké et 10 Go de téléchargement par mois, très au-delà de ce qu'une partie consomme.
+
+## Limites connues
+
+- Pas de notification quand le jeu est fermé : cela demande un serveur d'envoi, absent de la formule gratuite. Prévenez votre adversaire par votre messagerie habituelle.
+- Un code de partie sert à un seul adversaire et à un seul appareil par joueur. Pour changer de téléphone en cours de partie, utiliser l'export et l'import de la sauvegarde.
+- Le compteur d'une partie commencée avant cette version sous-estime les questions de l'adversaire, qui ne sont comptées que depuis.
+- Le fichier d'export contient votre mine : ne l'envoyez pas à votre adversaire.
+- Les formes des gemmes ont été relevées sur des photos du jeu : une erreur d'une case reste possible.
+- Le mode solo se joue contre une mine tirée au hasard, pas contre un adversaire qui raisonne.
+
+## Structure du code
+
+Tout est dans `index.html` :
+
+- le moteur (tirage de mines valides, tracé des rayons, mélange des couleurs), sans accès à la page ;
+- le réseau : couche de messages numérotés et acquittés, transport direct (WebRTC) et transport par boîte aux lettres, sauvegarde et reprise ;
+- l'interface, rendue en SVG.
+
+Les sauvegardes portent un numéro de version (`save-1`). Si un changement casse leur format, il faut incrémenter ce numéro : les anciennes sont alors ignorées.

@@ -17,6 +17,10 @@ self.addEventListener('fetch', e => {
     }).catch(() => caches.match(req, { ignoreSearch: true }).then(r => r || (req.mode === 'navigate' ? caches.match('index.html') : undefined)))
   );
 });
+// Notification reçue du serveur d'envoi, application ouverte ou fermée (sans contenu : aucun coup ni code ne transite).
+self.addEventListener('push', e => {
+  e.waitUntil(self.registration.showNotification('Orapa Mine', { body: 'Notification de test reçue.', icon: 'icons/icon-192.png', tag: 'orapa-push', renotify: true }));
+});
 // Un toucher sur la notification de tour ramène au jeu.
 self.addEventListener('notificationclick', e => {
   e.notification.close();
