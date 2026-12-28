@@ -143,6 +143,7 @@ button.main{background:var(--accent);color:var(--onaccent);border-color:var(--ac
 #game #status{display:block;font-weight:600}
 #game #boxCard summary strong{font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}
 #game h2{font-size:13px}
+.top h1 span{-webkit-user-select:none;user-select:none;touch-action:manipulation}
 </style>
 </head>
 <body>
@@ -254,8 +255,8 @@ button.main{background:var(--accent);color:var(--onaccent);border-color:var(--ac
     <p class="muted" style="margin:8px 0;font-size:13px">Ces chiffres restent dans ce navigateur : ils ne sont ni envoyés ni partagés, et ne suivent pas une sauvegarde importée.</p>
     <div class="row"><button id="btnStatsReset">Remettre à zéro</button></div>
   </details>
-  <details class="card" id="advCard">
-    <summary>Paramètres avancés (tests)</summary>
+  <details class="card" id="advCard" hidden>
+    <summary>Mode debug (tests)</summary>
     <div class="row"><button id="btnBoxTest">Tester la boîte aux lettres</button></div>
     <p id="boxTestMsg" class="muted" role="status"></p>
     <div id="pushTests" hidden>
@@ -2428,6 +2429,19 @@ async function pushTest(later){
 $('btnPushNow').onclick=()=>pushTest(false);
 $('btnPushLater').onclick=()=>pushTest(true);
 $('pushTests').hidden=!PUSH_URL;
+// Mode debug : cinq touchers rapprochés sur le sous-titre du titre l'activent ou le coupent.
+const DEBUG_KEY='orapamine-debug';
+let debugOn=false, debugTaps=0, debugLast=0;
+try{ debugOn=localStorage.getItem(DEBUG_KEY)==='1'; }catch(e){}
+$('advCard').hidden=!debugOn;
+document.querySelector('.top h1 span').addEventListener('click',()=>{
+  const now=Date.now(); debugTaps=now-debugLast<1500?debugTaps+1:1; debugLast=now;
+  if(debugTaps<5) return;
+  debugTaps=0; debugOn=!debugOn;
+  try{ localStorage.setItem(DEBUG_KEY,debugOn?'1':'0'); }catch(e){}
+  $('advCard').hidden=!debugOn; $('advCard').open=debugOn;
+  showToast(debugOn?'Mode debug activé : voir en bas de l\'accueil.':'Mode debug coupé.');
+});
 renderStats(); renderDaily();
 buildPalette();
 
