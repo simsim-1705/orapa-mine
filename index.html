@@ -126,6 +126,14 @@ body.dragging,body.dragging *{user-select:none;-webkit-user-select:none;cursor:g
 #lobby input::placeholder{text-transform:none;letter-spacing:0}
 #lobby input[type=file]{display:block;width:100%;max-width:100%}
 button.main{background:var(--accent);color:var(--onaccent);border-color:var(--accent);font-weight:600}
+#lobby #pseudo{width:100%;text-transform:none;letter-spacing:0;font-size:16px}
+.game-row{display:flex;gap:8px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
+.game-row:first-child{border-top:0;padding-top:0}
+.game-info{flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:2px;overflow-wrap:anywhere}
+.game-info .muted{font-size:12px}
+.game-row button{flex:none;padding:8px;font-size:14px}
+.badge{font-size:12px;border:1px solid var(--line);border-radius:9px;padding:0 8px;color:var(--muted)}
+.badge.mine{background:var(--accent);color:var(--onaccent);border-color:var(--accent);font-weight:600}
 </style>
 </head>
 <body>
@@ -167,6 +175,14 @@ button.main{background:var(--accent);color:var(--onaccent);border-color:var(--ac
     <h2>Partie sauvegardée</h2>
     <p id="resumeInfo" class="muted" style="margin:0 0 8px"></p>
     <div class="row" style="margin:0"><button class="main" id="btnResume">Reprendre la partie</button><button id="btnDropSave">Supprimer la sauvegarde</button></div>
+  </div>
+  <div class="card">
+    <h2>Votre pseudo</h2>
+    <input id="pseudo" maxlength="16" placeholder="Facultatif" autocomplete="nickname">
+  </div>
+  <div class="card" id="gamesCard" hidden>
+    <h2>Vos parties en ligne</h2>
+    <div id="gamesList"></div>
   </div>
   <div class="card" id="installBox" hidden>
     <p id="installTxt" class="muted"></p>
@@ -264,9 +280,9 @@ button.main{background:var(--accent);color:var(--onaccent);border-color:var(--ac
     <h2>Règles de la partie</h2>
     <p class="muted" style="margin:0 0 8px">Une extension n'est retenue que si vous la cochez tous les deux. Les cases se verrouillent quand vous validez.</p>
     <label class="opt"><input type="checkbox" id="extD"> <b>Diamant</b> <span class="muted">(gemme transparente : dévie le rayon sans changer sa couleur)</span></label>
-    <p class="muted" style="margin:0 0 8px 26px">Adversaire : <span id="oppD">non</span></p>
+    <p class="muted" style="margin:0 0 8px 26px"><span class="oppWho">Adversaire</span> : <span id="oppD">non</span></p>
     <label class="opt"><input type="checkbox" id="extK"> <b>Corps noir</b> <span class="muted">(absorbe totalement le rayon)</span></label>
-    <p class="muted" style="margin:0 0 8px 26px">Adversaire : <span id="oppK">non</span></p>
+    <p class="muted" style="margin:0 0 8px 26px"><span class="oppWho">Adversaire</span> : <span id="oppK">non</span></p>
     <div class="row"><button id="btnRules">Valider les règles</button></div>
     <p id="rulesMsg" class="muted" style="margin:4px 0 0"></p>
   </div>
@@ -610,10 +626,10 @@ function fatal(title,text){
   $('layoutBox').style.display='none'; $('btnNew').hidden=true; $('btnLink').hidden=true;
 }
 function versionMismatch(v){
-  fatal('Versions différentes',`Vous utilisez la version ${VERSION}, l'adversaire ${v?('la version '+v):'une version plus ancienne'}. Rechargez les deux pages avec le même fichier.`);
+  fatal('Versions différentes',`Vous utilisez la version ${VERSION}, ${oppLow()} ${v?('la version '+v):'une version plus ancienne'}. Rechargez les deux pages avec le même fichier.`);
 }
 function gameMismatch(){
-  fatal('Ce n\'est pas la même partie',"Vous et l'adversaire ne reprenez pas la même partie (l'un de vous a une sauvegarde différente, ou aucune). Rechargez la page : reprenez la bonne sauvegarde, ou supprimez-la et recommencez une partie des deux côtés.");
+  fatal('Ce n\'est pas la même partie',"Vous et "+oppLow()+" ne reprenez pas la même partie (l'un de vous a une sauvegarde différente, ou aucune). Rechargez la page : reprenez la bonne sauvegarde, ou supprimez-la et recommencez une partie des deux côtés.");
 }
 // Vote sur les extensions : une extension n'est retenue que si les deux joueurs l'ont cochée.
 function tryRules(){
@@ -708,7 +724,7 @@ function forceReconnect(){
 function revealMine(){ post({t:'reveal',cells:serialize(G.layout)}); G.reveal=true; }
 
 function handleControl(m){
-  if(m.c==='err'){ G.waiting=false; $('sub').textContent="Erreur chez l'adversaire : "+m.msg+" (rechargez les deux pages)"; return; }
+  if(m.c==='err'){ G.waiting=false; $('sub').textContent="Erreur chez "+oppLow()+" : "+m.msg+" (rechargez les deux pages)"; return; }
   if(m.c!=='hello') return;
   if(m.v!==VERSION){ versionMismatch(m.v); return; }
   if(G.gid&&m.gid&&G.gid!==m.gid){ gameMismatch(); return; }
@@ -717,7 +733,8 @@ function handleControl(m){
     else if(m.gid){ gameMismatch(); return; }     // l'adversaire reprend une partie que nous n'avons pas
   } else if(!m.gid&&connMet){ gameMismatch(); return; }   // l'adversaire repart de zéro alors que nous avons déjà joué ensemble
   G.helloOk=true; G.met=true;
-  pruneOutbox(m.recv|0); sentUpTo=m.recv|0;       // on renvoie tout ce que l'adversaire n'a pas encore traité
+  pruneOutbox(m.recv|0); sentUpTo=m.recv|0;
+  announceName();       // on renvoie tout ce que l'adversaire n'a pas encore traité
   if(m.re&&helloSent) sendHello();                // l'adversaire n'a pas reçu notre bonjour : on le renvoie
   flush(); render();
 }
@@ -748,7 +765,7 @@ function handleMsg(m){
       const res=trace(G.layout,m.n);
       post({t:'rayRes',n:m.n,exit:res.exit,key:res.key,abs:!!res.absorbed});
       G.oppRays.push(m.n);
-      addLog(`Adversaire : rayon ${lbl(m.n)}`); G.turn=role; break;
+      addLog(`${oppCap()} : rayon ${lbl(m.n)}`); G.turn=role; break;
     }
     case 'rayRes':
       G.rays.push({n:m.n,exit:m.exit,key:m.key,abs:!!m.abs});
@@ -757,9 +774,10 @@ function handleMsg(m){
       G.oppAskN++;
       const v=G.layout[m.r][m.c];
       post({t:'askRes',r:m.r,c:m.c,col:v?v.col:''});
-      addLog(`Adversaire : question sur ${cellName(m.r,m.c)}`); G.turn=role; break;
+      addLog(`${oppCap()} : question sur ${cellName(m.r,m.c)}`); G.turn=role; break;
     }
     case 'rematch': G.oppRematch=true; tryRematch(); break;
+    case 'name': G.oppName=cleanName(m.name); break;
     case 'askRes': {
       G.asks.push({r:m.r,c:m.c,col:m.col});
       addLog(`Case ${cellName(m.r,m.c)} : ${m.col?GEMNAME[m.col]:'vide'}`);
@@ -773,7 +791,7 @@ function handleMsg(m){
       const out=!ok&&G.oppAttempts<=0;
       post({t:'guessRes',ok,out});
       if(ok||out){G.over=true;G.winner=ok?other(role):role;revealMine();}
-      else{addLog('Adversaire : solution proposée, fausse'); G.turn=role;}
+      else{addLog(`${oppCap()} : solution proposée, fausse`); G.turn=role;}
       break;
     }
     case 'guessRes':
@@ -1076,12 +1094,13 @@ function renderRules(){
   $('rulesCard').hidden=false; $('setupCard').hidden=true; $('optCard').hidden=true;
   $('mineCard').hidden=true; $('oppCard').hidden=true; $('btnNew').hidden=true;
   $('layoutBox').style.display='none';
+  document.querySelectorAll('.oppWho').forEach(e=>{e.textContent=oppCap();});
   $('extD').checked=G.myExt.diamond; $('extK').checked=G.myExt.black;
   $('extD').disabled=G.rulesOk; $('extK').disabled=G.rulesOk;
   $('oppD').textContent=G.oppExt.diamond?'oui':'non'; $('oppK').textContent=G.oppExt.black?'oui':'non';
   $('btnRules').disabled=G.rulesOk;
-  $('status').textContent=G.rulesOk?"En attente de l'adversaire…":'Choisissez les règles';
-  $('sub').textContent=G.rulesOk?'Vos choix sont validés.':(G.oppRulesOk?"L'adversaire a validé ses règles.":'');
+  $('status').textContent=G.rulesOk?"En attente de "+oppLow()+"…":'Choisissez les règles';
+  $('sub').textContent=G.rulesOk?'Vos choix sont validés.':(G.oppRulesOk?oppCap()+" a validé ses règles.":'');
   const kept=[G.myExt.diamond&&G.oppExt.diamond&&'Diamant',G.myExt.black&&G.oppExt.black&&'Corps noir'].filter(Boolean);
   $('rulesMsg').textContent=`Extensions retenues pour l'instant : ${kept.length?kept.join(', '):'aucune (règles de base)'}.`;
 }
@@ -1149,13 +1168,13 @@ function renderView(){
   const recap=extNames.length?`Extensions : ${extNames.join(', ')}.`:'Règles de base.';
   if(G.phase==='setup'){
     st.textContent=G.ready?"En attente de l'autre joueur…":`Placez vos ${GEMS.length} gemmes`;
-    sub.textContent=(G.ready?'Votre mine est enregistrée.':(G.oppReady?"L'adversaire est prêt.":''))+' '+recap;
+    sub.textContent=(G.ready?'Votre mine est enregistrée.':(G.oppReady?(G.oppName?G.oppName+" a fini de placer ses gemmes.":"L'adversaire est prêt."):''))+' '+recap;
     renderSetup(); return;
   }
   $('setupCard').hidden=true; $('playTools').hidden=false; $('mineCard').hidden=!!G.solo; $('optCard').hidden=false;
   $('counter').textContent=G.solo
     ?`Rayons : ${G.rays.length} · Questions : ${G.asks.length} · Actions : ${G.actions}`
-    :`Vous : ${pl(G.rays.length,'rayon')}, ${pl(G.asks.length,'question')} · Adversaire : ${pl(G.oppRays.length,'rayon')}, ${pl(G.oppAskN,'question')}`;
+    :`Vous : ${pl(G.rays.length,'rayon')}, ${pl(G.asks.length,'question')} · ${oppCap()} : ${pl(G.oppRays.length,'rayon')}, ${pl(G.oppAskN,'question')}`;
   if(G.solo){
     if(G.over&&G.winner===role){ st.textContent='Mine trouvée !'; sub.textContent=`Score : ${G.actions} action${G.actions>1?'s':''} (rayons et questions). Essais de solution utilisés : ${2-G.attempts}.`; }
     else if(G.over&&G.winner==='abandon'){ st.textContent='Abandon'; sub.textContent='Voici la mine cachée.'; }
@@ -1163,11 +1182,11 @@ function renderView(){
     else { st.textContent=G.daily?`Énigme du jour du ${dateFr(G.daily)}`:'Énigme en solo'; sub.textContent=`Actions : ${G.actions}. Essais de solution restants : ${G.attempts}.`; }
   } else if(G.over){
     st.textContent=G.winner===role?'Victoire !':'Défaite';
-    sub.textContent=G.winner===role?'Vous avez trouvé la mine adverse.':'Votre adversaire a gagné.';
-    if(G.oppRematch&&!G.myRematch) sub.textContent+=" L'adversaire propose une revanche.";
-  } else if(G.waiting){ st.textContent='Réponse en attente…'; sub.textContent=G.box?"Votre adversaire la verra à sa prochaine ouverture du jeu. Vous pouvez fermer la page.":''; }
+    sub.textContent=G.winner===role?'Vous avez trouvé la mine adverse.':(G.oppName?G.oppName+' a gagné.':'Votre adversaire a gagné.');
+    if(G.oppRematch&&!G.myRematch) sub.textContent+=" "+oppCap()+" propose une revanche.";
+  } else if(G.waiting){ st.textContent='Réponse en attente…'; sub.textContent=G.box?oppCap()+" la verra à sa prochaine ouverture du jeu. Vous pouvez fermer la page.":''; }
   else if(G.turn===role){ st.textContent='À vous de jouer'; sub.textContent=`Essais de solution restants : ${G.attempts}`; }
-  else { st.textContent="Tour de l'adversaire"; sub.textContent=G.box?'Vous pouvez annoter votre grille, ou fermer la page et revenir plus tard.':'Vous pouvez annoter votre grille en attendant.'; }
+  else { st.textContent="Tour de "+oppLow(); sub.textContent=G.box?'Vous pouvez annoter votre grille, ou fermer la page et revenir plus tard.':'Vous pouvez annoter votre grille en attendant.'; }
   if(!G.over&&extNames.length) sub.textContent+=` ${recap}`;
 
   if(!myTurn()&&G.mode!=='note') G.mode='note';
@@ -1190,14 +1209,14 @@ function renderView(){
     const g=Array.from({length:ROWS},()=>Array(COLS).fill(null));
     G.oppLayout.forEach(([r,c,col,s])=>{g[r][c]={col,s};});
     $('oppCard').hidden=false; $('opp').innerHTML=boardSVG((r,c)=>g[r][c],null,false,null,G.solo?'guest':other(role));
-    $('oppCard').querySelector('h2').textContent=G.solo?'La mine cachée':"Mine de l'adversaire";
+    $('oppCard').querySelector('h2').textContent=G.solo?'La mine cachée':"Mine de "+oppLow();
   } else $('oppCard').hidden=true;
   renderReplay();
   const nb=$('btnNew');
   nb.hidden=!G.over||!!(G.box&&(G.box.gone||G.box.byeSent));
   $('btnShare').hidden=!(G.solo&&G.over&&G.daily);
   nb.disabled=!G.solo&&G.myRematch;
-  nb.textContent=G.solo?'Nouvelle énigme':(G.myRematch?"Revanche proposée, en attente de l'adversaire…":(G.oppRematch?'Accepter la revanche':'Revanche'));
+  nb.textContent=G.solo?'Nouvelle énigme':(G.myRematch?"Revanche proposée, en attente de "+oppLow()+"…":(G.oppRematch?'Accepter la revanche':'Revanche'));
   $('btnGiveUp').hidden=!(G.solo&&!G.over);
   $('sndOn').closest('label').hidden=!!G.solo;   // pas de tour d'adversaire à attendre en solo
   $('notifLab').hidden=!!G.solo; $('notifHint').hidden=!!G.solo;
@@ -1371,13 +1390,15 @@ function render(){
 const SLOT=new URLSearchParams(location.search).get('slot')||'';
 const SAVE_KEY='orapamine-save'+(SLOT?'-'+SLOT:'');
 const PERSIST=['gid','met','seqOut','lastRecv','outbox','layout','notes','rays','asks','log','turn','waiting','over','winner',
-  'attempts','oppAttempts','oppLayout','reveal','phase','placed','ready','oppReady','myExt','oppExt','ext',
+  'myName','oppName','attempts','oppAttempts','oppLayout','reveal','phase','placed','ready','oppReady','myExt','oppExt','ext',
   'rulesOk','oppRulesOk','myRematch','oppRematch','sel','solo','hidden','actions','box','oppRays','oppAskN','daily','statsDone'];
 function save(){
   if(!role||!G.gid||G.lost||!G.notes) return;
   try{
     const d={}; PERSIST.forEach(k=>{d[k]=G[k];});
-    localStorage.setItem(SAVE_KEY,JSON.stringify({version:VERSION,t:Date.now(),role,gid:G.gid,G:d}));
+    const rec={version:VERSION,t:Date.now(),role,gid:G.gid,G:d};
+    localStorage.setItem(SAVE_KEY,JSON.stringify(rec));
+    if(G.box) putGame(rec);
   }catch(e){}
 }
 function loadSave(){
@@ -1389,24 +1410,25 @@ let newConfirmed=false;
 async function okToStartNew(){
   if(newConfirmed) return true;
   const s=loadSave();
-  if(!s||s.G.over) return true;
+  if(!s||s.G.over||s.G.box) return true;   // une partie en ligne reste dans la liste
   newConfirmed=await askConfirm('Une partie sauvegardée est en cours. Commencer une nouvelle partie la remplacera. Continuer ?','Remplacer');
   return newConfirmed;
 }
 function restore(s){
   role=s.role;
-  Object.assign(G,{solo:false,hidden:null,actions:0,box:null,oppRays:[],oppAskN:0,daily:null,statsDone:true},s.G);   // statsDone:true pour les anciennes sauvegardes, déjà jouées avant les statistiques
+  Object.assign(G,{myName:'',oppName:'',solo:false,hidden:null,actions:0,box:null,oppRays:[],oppAskN:0,daily:null,statsDone:true},s.G);   // statsDone:true pour les anciennes sauvegardes, déjà jouées avant les statistiques
   setExtensions(G.ext);
   Object.assign(G,{selG:null,cur:null,hover:null,mode:G.solo?'ray':'note',showMine:false,chk:{},setupMsg:'',
     prevMine:false,prevOver:G.over,online:!!(G.solo||G.box),helloOk:!!(G.solo||G.box),lost:false});
   helloSent=false; sentUpTo=Infinity;
   $('lobby').style.display='none'; $('game').style.display='block';
   buildPalette(); render();
-  if(G.box&&!G.box.gone) boxStart(G.box.code);
+  if(G.box){ if(!G.box.gone){ announceName(); boxStart(G.box.code); } }
 }
 function showResume(){
   const s=loadSave(), el=$('resumeCard');
-  if(!s){ el.hidden=true; return; }
+  renderGames();
+  if(!s||s.G.box){ el.hidden=true; return; }
   el.hidden=false;
   const ok=s.version===VERSION;
   const ph=s.G.over?'partie terminée':({rules:'choix des règles',setup:'placement des gemmes',play:'partie en cours'}[s.G.phase]||'partie');
@@ -1417,6 +1439,106 @@ function showResume(){
         "Cette sauvegarde vient d'une autre version du jeu et ne peut pas être reprise.");
   $('btnResume').hidden=!ok;
 }
+// ---------- Pseudo et liste des parties en ligne ----------
+const PSEUDO_KEY='orapamine-pseudo';
+const GAMES_KEY='orapamine-games'+(SLOT?'-'+SLOT:'');
+const cleanName=t=>String(t||'').replace(/[<>&]/g,'').replace(/\s+/g,' ').trim().slice(0,16);
+function getPseudo(){ try{ return cleanName($('pseudo').value); }catch(e){ return ''; } }
+const oppLow=()=>G.oppName||"l'adversaire";
+const oppCap=()=>G.oppName||'Adversaire';
+// Envoie le pseudo à l'autre joueur, seulement s'il a changé depuis le dernier envoi pour cette partie.
+function announceName(){
+  const n=getPseudo();
+  if(G.solo||n===(G.myName||'')) return;
+  G.myName=n; post({t:'name',name:n}); commit();
+}
+function loadGames(){ try{ return JSON.parse(localStorage.getItem(GAMES_KEY))||{}; }catch(e){ return {}; } }
+function storeGames(all){ try{ localStorage.setItem(GAMES_KEY,JSON.stringify(all)); return true; }catch(e){ return false; } }
+function putGame(rec){ const all=loadGames(); all[rec.gid]=rec; storeGames(all); }
+const peeked={}, derived={};
+// Lit sans les consommer les messages en attente d'une partie : ils restent à traiter à la reprise.
+async function peekGame(rec){
+  const g=rec.G, code=g.box.code;
+  const d=derived[code]||(derived[code]=await boxDerive(code));
+  const data=await fb('GET',`/g/${d.rh}/${other(rec.role)}`,undefined,`?orderBy=%22%24key%22&startAt=%22${pad6(g.lastRecv+1)}%22&limitToFirst=50`);
+  const msgs=[];
+  for(const k of Object.keys(data||{}).sort()){
+    if(parseInt(k,10)<=g.lastRecv) continue;
+    const raw=unb64(data[k]);
+    const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:raw.slice(0,12),additionalData:te.encode(`${d.rh}|${other(rec.role)}|${k}`)},d.key,raw.slice(12));
+    msgs.push(JSON.parse(td.decode(pt)).p);
+  }
+  let gone=false;
+  if(!msgs.length&&g.seqOut>=1&&!(g.outbox||[]).some(x=>x.q===1)) gone=(await fb('GET',`/g/${d.rh}/${rec.role}/${pad6(1)}`))===null;
+  return {msgs,gone,at:g.lastRecv};
+}
+function gameStatus(rec,info){
+  const g=rec.G, me=rec.role;
+  if(g.box.gone||(info&&info.gone)) return {text:'Supprimée'};
+  let phase=g.phase, turn=g.turn, over=g.over, waiting=g.waiting, ready=g.ready, rulesOk=g.rulesOk, rematch=g.oppRematch&&!g.myRematch, start=false, name=g.oppName||'';
+  for(const m of (info&&info.at===g.lastRecv?info.msgs:[])){
+    if(m.t==='name') name=cleanName(m.name);
+    else if(m.t==='start'){ phase='play'; turn=m.first; }
+    else if(m.t==='ray'||m.t==='ask'||m.t==='guess'){ turn=me; waiting=false; }
+    else if(m.t==='rayRes'||m.t==='askRes'){ turn=other(me); waiting=false; }
+    else if(m.t==='guessRes'){ if(m.ok||m.out) over=true; else turn=other(me); waiting=false; }
+    else if(m.t==='reveal') over=true;
+    else if(m.t==='rematch') rematch=true;
+    else if(m.t==='ready') start=me==='host';
+  }
+  let mine;
+  if(over) return rematch?{text:'À vous : revanche proposée',mine:true,name}:{text:'Terminée',name};
+  if(phase==='rules') mine=!rulesOk;
+  else if(phase==='setup') mine=!ready||start;   // le créateur doit ouvrir la partie pour la lancer
+  else mine=turn===me&&!waiting;
+  return mine?{text:'À vous',mine:true,name}:{text:'En attente',name};
+}
+function renderGames(){
+  const card=$('gamesCard'), list=$('gamesList'), all=Object.values(loadGames()).sort((a,b)=>b.t-a.t);
+  card.hidden=!all.length;
+  list.textContent='';
+  for(const rec of all){
+    const st=gameStatus(rec,peeked[rec.gid]), row=document.createElement('div'); row.className='game-row'; row.dataset.gid=rec.gid;
+    const info=document.createElement('div'); info.className='game-info';
+    const title=document.createElement('b'); title.textContent=st.name||rec.G.oppName||'Adversaire sans pseudo';
+    const badge=document.createElement('span'); badge.className='badge'+(st.mine?' mine':''); badge.textContent=st.text;
+    const when=document.createElement('span'); when.className='muted';
+    let d=''; try{ d=new Date(rec.G.box.last||rec.t).toLocaleString('fr-FR',{dateStyle:'short',timeStyle:'short'}); }catch(e){}
+    when.textContent=`Code ${fmtCode(rec.G.box.code).slice(0,4)}… · ${d}`;
+    info.append(title,badge,when);
+    const go=document.createElement('button'); go.className='main'; go.textContent='Reprendre';
+    go.disabled=rec.version!==VERSION;
+    go.onclick=()=>{ const r=loadGames()[rec.gid]; if(!r) return; try{ localStorage.setItem(SAVE_KEY,JSON.stringify(r)); }catch(e){} restore(r); };
+    const del=document.createElement('button'); del.textContent='Supprimer'; del.onclick=()=>removeGame(rec);
+    row.append(info,go,del); list.appendChild(row);
+  }
+}
+async function removeGame(rec){
+  const gone=rec.G.box.gone||(peeked[rec.gid]&&peeked[rec.gid].gone);
+  const who=rec.G.oppName?' avec '+rec.G.oppName:'';
+  if(!await askConfirm(`Supprimer la partie${who} ?`+(gone?'':" Elle sera aussi effacée de la boîte aux lettres : l'autre joueur ne pourra plus la reprendre."),'Supprimer')) return;
+  if(!gone){
+    try{ const d=derived[rec.G.box.code]||await boxDerive(rec.G.box.code); await fb('DELETE',`/g/${d.rh}`); }
+    catch(e){ showToast('Suppression impossible pour le moment : '+boxErrText(e)); return; }
+  }
+  const all=loadGames(); delete all[rec.gid]; storeGames(all);
+  const cur=loadSave(); if(cur&&cur.gid===rec.gid) dropSave();
+  showResume();
+}
+let peeking=false;
+async function refreshGames(){
+  if(peeking||$('lobby').style.display==='none') return;
+  peeking=true;
+  for(const rec of Object.values(loadGames())){
+    if(rec.G.box.gone||rec.version!==VERSION) continue;
+    try{ peeked[rec.gid]=await peekGame(rec); }catch(e){ console.error(e); }
+    if($('lobby').style.display==='none') break;
+    renderGames();
+  }
+  peeking=false;
+}
+setInterval(()=>{ if(!document.hidden) refreshGames(); },15000);
+document.addEventListener('visibilitychange',()=>{ if(!document.hidden) refreshGames(); });
 $('btnResume').onclick=()=>{ const s=loadSave(); if(s&&s.version===VERSION) restore(s); };
 $('btnDropSave').onclick=async()=>{ if(await askConfirm('Supprimer la partie sauvegardée ?','Supprimer')){ dropSave(); newConfirmed=false; showResume(); } };
 $('btnLink').onclick=forceReconnect;
@@ -1462,9 +1584,10 @@ async function importText(txt){
   const g=sv&&sv.G;
   if(!sv||!g||(sv.role!=='host'&&sv.role!=='guest')||!Array.isArray(g.notes)||g.notes.length!==ROWS||!g.gid){ backupMsg("Ce fichier n'est pas une sauvegarde Orapa Mine."); return; }
   if(sv.version!==VERSION){ backupMsg(`Cette sauvegarde vient d'une autre version du jeu (${sv.version||'inconnue'}) et ne peut pas être reprise.`); return; }
-  const cur=loadSave();
+  const same=g.box?loadGames()[sv.gid]:null, last=loadSave();
+  const cur=same||(last&&!last.G.box?last:null);
   if(cur&&!cur.G.over&&!await askConfirm("Une partie sauvegardée est en cours. L'importer la remplacera. Continuer ?",'Remplacer')) return;
-  try{ localStorage.setItem(SAVE_KEY,JSON.stringify(sv)); }
+  try{ localStorage.setItem(SAVE_KEY,JSON.stringify(sv)); if(sv.G.box) putGame(sv); }
   catch(e){ backupMsg("Le navigateur refuse d'enregistrer la sauvegarde (stockage bloqué)."); return; }
   newConfirmed=false; showResume();
   backupMsg('Sauvegarde importée. Touchez « Reprendre la partie » en haut de la page.');
@@ -1976,7 +2099,7 @@ function boxRender(){
     stat=t?`Dernière vérification à ${t}. Le jeu relit la boîte toutes les 2 secondes tant qu'il est ouvert${notifOn()?' (toutes les 15 secondes en arrière-plan)':''}.`:'';
   }
   if(BX&&BX.bad) stat=BX.bad;
-  else if(role==='host'&&G.lastRecv===0&&!err) stat="En attente de l'adversaire : donnez-lui le code ci-dessus. "+stat;
+  else if(role==='host'&&G.lastRecv===0&&!err) stat="En attente de "+oppLow()+" : donnez-lui le code ci-dessus. "+stat;
   $('boxSum').textContent=sum; $('boxStat').textContent=stat;
 }
 let byeOpened=false;   // la carte s'ouvre d'elle-même une fois en fin de partie, pour que le bouton soit visible
@@ -2048,6 +2171,7 @@ function boxEnter(code,rh){
   $('lobby').style.display='none'; $('game').style.display='block';
   buildPalette();
   post({t:'hi'});
+  announceName();
   render(); commit();
 }
 async function boxPrecheck(){
@@ -2128,9 +2252,14 @@ $('btnBoxSync').onclick=()=>{ if(BX){ BX.err=null; boxFlush(); boxPoll(); showTo
 document.addEventListener('visibilitychange',()=>{ if(!document.hidden&&BX){ boxFlush(); boxPoll(); } });
 window.addEventListener('online',()=>{ if(BX){ boxFlush(); boxPoll(); } });
 
+try{ $('pseudo').value=cleanName(localStorage.getItem(PSEUDO_KEY)); }catch(e){}
+$('pseudo').oninput=()=>{ try{ localStorage.setItem(PSEUDO_KEY,getPseudo()); }catch(e){} };
+// Partie en ligne enregistrée par la version précédente : ajoutée à la liste.
+(function(){ const s=loadSave(); if(s&&s.G.box&&!loadGames()[s.gid]) putGame(s); })();
 wireManual('m',true);
 wireManual('rc',false);
 showResume();
+refreshGames();
 notifInit();
 renderStats(); renderDaily();
 buildPalette();
