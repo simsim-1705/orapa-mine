@@ -6,6 +6,11 @@ Le jeu tient dans un seul fichier (`index.html`, sans dépendance à installer).
 
 Projet personnel, non affilié aux auteurs ni à l'éditeur du jeu de société. Il ne reprend ni règles rédigées ni illustrations officielles.
 
+## Pseudo et invitations
+
+- Pseudo obligatoire pour jouer en ligne (facultatif en direct), commun à Orapa Mine, Codenames Duo, Skyjo et au menu.
+- Invitation : QR code, lien ou code. Le bouton « Scanner un QR code » ouvre la caméra dans le jeu. Sur iPhone, l'appareil photo ouvre Safari : la page propose alors de copier le code. La lecture du QR code charge au besoin jsQR depuis unpkg.
+
 ## Jouer
 
 Ouvrez l'adresse du site (GitHub Pages) sur chaque appareil. Trois façons de jouer :

@@ -374,6 +374,7 @@ button{border-radius:12px}
     <p class="muted" style="margin:0 0 6px">Chacun joue quand il veut. Le code se donne une seule fois.</p>
     <div class="row"><button class="main" id="btnBoxHost">Créer une partie en ligne</button></div>
     <div class="row"><input id="boxCodeIn" class="grow" placeholder="Code de l'autre" maxlength="20" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false"><button id="btnBoxJoin">Rejoindre</button></div>
+    <div class="row"><button id="btnScan">Scanner un QR code</button></div>
     <p id="boxLobbyMsg" class="muted"></p>
   </div>
   <div data-page="play" class="card" id="direct">
@@ -476,6 +477,7 @@ button{border-radius:12px}
     <summary><strong>Partie en ligne</strong> <span id="boxSum" class="muted"></span></summary>
     <p id="boxCodeLab" class="muted" style="margin:8px 0 2px">Code de la partie :</p>
     <p id="boxCodeP" style="margin:2px 0 6px"><span id="boxCode"></span></p>
+    <div id="boxQr" hidden></div>
     <div class="row" id="boxBtns"><button id="btnBoxCopy">Copier le code</button><button id="btnBoxLink">Copier le lien d'invitation</button><button id="btnBoxShare" hidden>Envoyer l'invitation</button><button id="btnBoxSync">Actualiser</button></div>
     <p id="boxStat" class="muted" style="margin:4px 0 0"></p>
     <div class="row"><button id="btnBoxBye" hidden></button></div>
@@ -569,6 +571,172 @@ button{border-radius:12px}
 
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script>
+// ==== INVITE START
+// Générateur de QR code (mode octet, correction M, versions 1 à 10). Renvoie une matrice de booléens.
+function qrMatrix(text){
+  const data=[...new TextEncoder().encode(text)];
+  // [codets de correction par bloc, tailles des blocs de données]
+  const T=[[10,[16]],[16,[28]],[26,[44]],[18,[32,32]],[24,[43,43]],[16,[27,27,27,27]],[18,[31,31,31,31]],[22,[38,38,39,39]],[22,[36,36,36,37,37]],[26,[43,43,43,43,44]]];
+  const AL=[[],[6,18],[6,22],[6,26],[6,30],[6,34],[6,22,38],[6,24,42],[6,26,46],[6,28,50]];
+  let v=0, cap=0;
+  for(;v<10;v++){ cap=T[v][1].reduce((a,b)=>a+b,0); if(data.length+(v<9?2:3)<=cap) break; }
+  if(v===10) throw new Error('texte trop long pour le QR code');
+  const bits=[], put=(val,n)=>{ for(let i=n-1;i>=0;i--) bits.push((val>>>i)&1); };
+  put(4,4); put(data.length,v<9?8:16); data.forEach(b=>put(b,8));
+  put(0,Math.min(4,cap*8-bits.length)); while(bits.length%8) bits.push(0);
+  const cw=[]; for(let i=0;i<bits.length;i+=8) cw.push(parseInt(bits.slice(i,i+8).join(''),2));
+  for(let p=0;cw.length<cap;p^=1) cw.push(p?0x11:0xEC);
+  // Reed-Solomon sur GF(256)
+  const EXP=[], LOG=[]; for(let i=0,x=1;i<255;i++){ EXP[i]=x; LOG[x]=i; x<<=1; if(x&256) x^=0x11D; }
+  const mul=(a,b)=>a&&b?EXP[(LOG[a]+LOG[b])%255]:0;
+  const [ne,sizes]=T[v];
+  let gen=[1]; for(let i=0;i<ne;i++){ const n=gen.concat(0); for(let j=0;j<gen.length;j++) n[j+1]^=mul(gen[j],EXP[i]); gen=n; }
+  const blocks=[]; let pos=0;
+  for(const n of sizes){
+    const d=cw.slice(pos,pos+n); pos+=n; const r=d.concat(Array(ne).fill(0));
+    for(let i=0;i<n;i++){ const f=r[i]; if(f) for(let j=0;j<gen.length;j++) r[i+j]^=mul(gen[j],f); }
+    blocks.push({d,e:r.slice(n)});
+  }
+  const out=[];
+  for(let i=0;i<Math.max(...sizes);i++) blocks.forEach(b=>{ if(i<b.d.length) out.push(b.d[i]); });
+  for(let i=0;i<ne;i++) blocks.forEach(b=>out.push(b.e[i]));
+  // Motifs fixes
+  const size=17+4*(v+1), M=[], F=[];
+  for(let y=0;y<size;y++){ M.push(Array(size).fill(false)); F.push(Array(size).fill(false)); }
+  const set=(x,y,d)=>{ if(x>=0&&y>=0&&x<size&&y<size){ M[y][x]=d; F[y][x]=true; } };
+  for(const [cx,cy] of [[3,3],[size-4,3],[3,size-4]]) for(let dy=-4;dy<=4;dy++) for(let dx=-4;dx<=4;dx++){ const d=Math.max(Math.abs(dx),Math.abs(dy)); set(cx+dx,cy+dy,d!==2&&d!==4); }
+  for(let i=8;i<size-8;i++){ set(6,i,i%2===0); set(i,6,i%2===0); }
+  const al=AL[v];
+  al.forEach((cy,a)=>al.forEach((cx,b)=>{
+    if((a===0&&b===0)||(a===0&&b===al.length-1)||(a===al.length-1&&b===0)) return;
+    for(let dy=-2;dy<=2;dy++) for(let dx=-2;dx<=2;dx++) set(cx+dx,cy+dy,Math.max(Math.abs(dx),Math.abs(dy))!==1);
+  }));
+  const format=mask=>{
+    let rem=mask; for(let i=0;i<10;i++) rem=(rem<<1)^((rem>>>9)*0x537);   // niveau M = 00
+    const f=((mask<<10)|rem)^0x5412, bit=i=>!!((f>>>i)&1);
+    for(let i=0;i<=5;i++) set(8,i,bit(i));
+    set(8,7,bit(6)); set(8,8,bit(7)); set(7,8,bit(8));
+    for(let i=9;i<15;i++) set(14-i,8,bit(i));
+    for(let i=0;i<8;i++) set(size-1-i,8,bit(i));
+    for(let i=8;i<15;i++) set(8,size-15+i,bit(i));
+    set(8,size-8,true);
+  };
+  format(0);
+  if(v>=6){
+    let rem=v+1; for(let i=0;i<12;i++) rem=(rem<<1)^((rem>>>11)*0x1F25);
+    const f=((v+1)<<12)|rem;
+    for(let i=0;i<18;i++){ const d=!!((f>>>i)&1), a=size-11+i%3, b=Math.floor(i/3); set(a,b,d); set(b,a,d); }
+  }
+  let i=0;
+  for(let right=size-1;right>=1;right-=2){
+    if(right===6) right=5;
+    for(let k=0;k<size;k++) for(let j=0;j<2;j++){
+      const x=right-j, y=((right+1)&2)===0?size-1-k:k;
+      if(!F[y][x]&&i<out.length*8){ M[y][x]=!!((out[i>>>3]>>>(7-(i&7)))&1); i++; }
+    }
+  }
+  const MASKS=[(x,y)=>(x+y)%2===0,(x,y)=>y%2===0,(x,y)=>x%3===0,(x,y)=>(x+y)%3===0,(x,y)=>(Math.floor(y/2)+Math.floor(x/3))%2===0,
+    (x,y)=>x*y%2+x*y%3===0,(x,y)=>(x*y%2+x*y%3)%2===0,(x,y)=>((x+y)%2+x*y%3)%2===0];
+  const flip=m=>{ for(let y=0;y<size;y++) for(let x=0;x<size;x++) if(!F[y][x]&&MASKS[m](x,y)) M[y][x]=!M[y][x]; };
+  const penalty=()=>{
+    let p=0, dark=0;
+    for(let dir=0;dir<2;dir++) for(let a=0;a<size;a++){
+      let run=0, last=null, s='';
+      for(let b=0;b<size;b++){ const c=dir?M[b][a]:M[a][b]; s+=c?'1':'0'; if(c===last) run++; else { if(run>=5) p+=run-2; run=1; last=c; } }
+      if(run>=5) p+=run-2;
+      p+=40*((s.match(/(?=10111010000|00001011101)/g)||[]).length);
+    }
+    for(let y=0;y<size;y++) for(let x=0;x<size;x++){ if(M[y][x]) dark++; if(x&&y&&M[y][x]===M[y-1][x]&&M[y][x]===M[y][x-1]&&M[y][x]===M[y-1][x-1]) p+=3; }
+    return p+10*Math.floor(Math.abs(dark*20/(size*size)-10));
+  };
+  let best=0, low=Infinity;
+  for(let m=0;m<8;m++){ flip(m); format(m); const p=penalty(); if(p<low){ low=p; best=m; } flip(m); }
+  flip(best); format(best);
+  return M;
+}
+// ---------- Invitation : lien, QR code, scanner (identique dans les trois jeux) ----------
+const Invite=(()=>{
+  const fmt=c=>String(c).replace(/[^A-Za-z0-9]/g,'').toUpperCase().replace(/(.{4})(?=.)/g,'$1-');
+  const link=code=>location.origin+location.pathname+'#code='+fmt(code);
+  const node=(tag,css,text)=>{ const n=document.createElement(tag); if(css) n.style.cssText=css; if(text!==undefined) n.textContent=text; return n; };
+  function draw(box,code){
+    const url=link(code); if(box.dataset.url===url) return; box.dataset.url=url;
+    const m=qrMatrix(url), n=m.length+8;
+    let d=''; m.forEach((r,y)=>r.forEach((v,x)=>{ if(v) d+=`M${x+4} ${y+4}h1v1h-1z`; }));
+    box.innerHTML=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${n} ${n}" role="img" aria-label="QR code d'invitation" shape-rendering="crispEdges" style="display:block;width:100%;max-width:220px;margin:8px auto;border-radius:10px"><rect width="${n}" height="${n}" fill="#fff"/><path d="${d}" fill="#000"/></svg>`;
+  }
+  // Un code seul, ou un lien d'invitation. Un lien d'un autre de nos jeux y conduit directement.
+  function read(text){
+    const t=String(text||'').trim(), m=/#code=([A-Za-z0-9-]{12,20})/.exec(t);
+    if(m){
+      try{ const u=new URL(t); if(u.origin===location.origin&&u.pathname.replace(/index\.html$/,'')!==location.pathname.replace(/index\.html$/,'')) return {go:u.pathname+u.hash}; }catch(e){}
+      return {code:m[1]};
+    }
+    return /^[A-Za-z0-9-]{12,20}$/.test(t)?{code:t}:null;
+  }
+  const overlay=()=>{
+    const o=node('div','position:fixed;inset:0;z-index:90;background:#020617;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:20px;text-align:center');
+    o.id='inviteOv'; o.setAttribute('role','dialog'); o.setAttribute('aria-modal','true'); document.body.appendChild(o); return o;
+  };
+  const loadScript=src=>new Promise((res,rej)=>{ const s=document.createElement('script'); s.src=src; s.onload=res; s.onerror=rej; document.head.appendChild(s); });
+  // Renvoie une fonction image -> texte lu.
+  async function decoder(){
+    try{
+      if('BarcodeDetector' in window&&(await BarcodeDetector.getSupportedFormats()).includes('qr_code')){
+        const d=new BarcodeDetector({formats:['qr_code']});
+        return async v=>{ const r=await d.detect(v); return r[0]&&r[0].rawValue; };
+      }
+    }catch(e){}
+    if(!window.jsQR) await loadScript('https://unpkg.com/jsqr@1.4.0/dist/jsQR.js');
+    const c=document.createElement('canvas'), x=c.getContext('2d',{willReadFrequently:true});
+    return async v=>{
+      const k=Math.min(1,720/Math.max(v.videoWidth,v.videoHeight)); c.width=v.videoWidth*k|0; c.height=v.videoHeight*k|0;
+      x.drawImage(v,0,0,c.width,c.height);
+      const r=window.jsQR(x.getImageData(0,0,c.width,c.height).data,c.width,c.height);
+      return r&&r.data;
+    };
+  }
+  async function scan(onCode){
+    const o=overlay(), say=node('p','margin:0;max-width:320px','Ouverture de la caméra…'), video=node('video','width:100%;max-width:360px;max-height:60vh;border-radius:16px;background:#000;object-fit:cover');
+    const close=node('button','min-width:160px','Annuler'); video.muted=true; video.playsInline=true; video.setAttribute('playsinline','');
+    o.append(video,say,close);
+    let stream=null, done=false;
+    const stop=()=>{ done=true; if(stream) stream.getTracks().forEach(t=>t.stop()); o.remove(); };
+    close.onclick=stop;
+    try{
+      stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'},audio:false});
+      if(done){ stream.getTracks().forEach(t=>t.stop()); return; }
+      video.srcObject=stream; await video.play();
+    }catch(e){ say.textContent='Caméra indisponible : autorisez-la, ou saisissez le code à la main.'; return; }
+    let decode;
+    try{ decode=await decoder(); }catch(e){ say.textContent='Lecteur de QR code injoignable (réseau ?). Saisissez le code à la main.'; return; }
+    say.textContent='Visez le QR code de l\'invitation.';
+    const tick=async()=>{
+      if(done) return;
+      let text=null; try{ if(video.videoWidth) text=await decode(video); }catch(e){}
+      if(done) return;
+      const r=text&&read(text);
+      if(r){ stop(); if(r.go) location.href=r.go; else onCode(r.code); return; }
+      if(text) say.textContent='Ce QR code n\'est pas une invitation.';
+      setTimeout(tick,200);
+    };
+    tick();
+  }
+  // Sur iPhone, l'appareil photo ouvre Safari et non l'application : proposer de copier le code.
+  function landing(code){
+    const ios=/iPhone|iPad|iPod/.test(navigator.userAgent), app=navigator.standalone===true||matchMedia('(display-mode: standalone)').matches;
+    if(!ios||app) return;
+    const o=overlay();
+    const p=node('p','margin:0;max-width:340px','Vous êtes dans Safari. Si vous avez l\'application, copiez le code, ouvrez-la, puis collez-le dans « Jouer ».');
+    const big=node('div','font:700 24px ui-monospace,monospace;letter-spacing:1px;user-select:text;-webkit-user-select:text',fmt(code));
+    const copy=node('button','min-width:220px','Copier le code'), stay=node('button','min-width:220px','Continuer dans Safari');
+    copy.onclick=async()=>{ try{ await navigator.clipboard.writeText(fmt(code)); copy.textContent='Code copié'; }catch(e){ copy.textContent='Copie impossible : sélectionnez le code'; } };
+    stay.onclick=()=>o.remove();
+    o.append(p,big,copy,stay);
+  }
+  return {fmt,link,draw,read,scan,landing};
+})();
+// ==== INVITE END
 // ==== LOGIC START
 const COLS=10, ROWS=8;
 const DR=[-1,0,1,0], DC=[0,1,0,-1];           // 0=N 1=E 2=S 3=W
@@ -2530,6 +2698,9 @@ function boxRender(){
   $('boxCode').textContent=fmtCode(G.box.code);
   const gone=G.box.gone;
   ['boxCodeLab','boxCodeP','boxBtns'].forEach(i=>{ $(i).hidden=!!gone; });
+  // QR code tant que l'autre n'a pas rejoint.
+  const wait=!gone&&role==='host'&&!G.lastRecv;
+  $('boxQr').hidden=!wait; if(wait){ Invite.draw($('boxQr'),G.box.code); if(card.dataset.opened!==G.box.code){ card.dataset.opened=G.box.code; card.open=true; } }
   boxByeRender();
   if(gone){
     $('boxSum').textContent='· supprimée';
@@ -2739,8 +2910,10 @@ function readInvite(){
   const known=Object.values(loadGames()).some(r=>r.G.box.code===m[1].toUpperCase().replace(/-/g,''));
   boxLobbyMsg(known?'Cette partie est déjà dans « Vos parties en ligne ».':'Code reçu par le lien : vérifiez votre pseudo, puis touchez « Rejoindre ».');
   $('boxCodeIn').scrollIntoView({block:'center'});
+  if(!known) Invite.landing(m[1]);
 }
 window.addEventListener('hashchange',readInvite);
+$('btnScan').onclick=()=>Invite.scan(code=>{ $('boxCodeIn').value=Invite.fmt(code); $('btnBoxJoin').click(); });
 $('btnBoxBye').onclick=async()=>{
   if(!G.box||G.box.gone) return;
   if(!G.over){
