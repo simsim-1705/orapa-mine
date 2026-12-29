@@ -17,9 +17,11 @@ self.addEventListener('fetch', e => {
     }).catch(() => caches.match(req, { ignoreSearch: true }).then(r => r || (req.mode === 'navigate' ? caches.match('index.html') : undefined)))
   );
 });
-// Notification reçue du serveur d'envoi, application ouverte ou fermée (sans contenu : aucun coup ni code ne transite).
+// Notification reçue du serveur d'envoi, application ouverte ou fermée (aucun coup ni code ne transite).
 self.addEventListener('push', e => {
-  e.waitUntil(self.registration.showNotification('Orapa Mine', { body: 'Du nouveau dans votre partie : à vous.', icon: 'icons/icon-192.png', tag: 'orapamine-turn', renotify: true }));
+  // Seul le rappel quotidien porte un texte (chiffré pour ce téléphone) ; un coup de partie arrive vide.
+  const txt = e.data ? e.data.text() : '';
+  e.waitUntil(self.registration.showNotification('Orapa Mine', { body: txt || 'Du nouveau dans votre partie : à vous.', icon: 'icons/icon-192.png', tag: txt ? 'orapamine-daily' : 'orapamine-turn', renotify: true }));
 });
 // Un toucher sur la notification de tour ramène au jeu.
 self.addEventListener('notificationclick', e => {

@@ -16,7 +16,7 @@ Ouvrez l'adresse du site (GitHub Pages) sur chaque appareil. Trois façons de jo
 | **Partie en direct** | Les deux joueurs sont connectés en même temps (connexion directe entre navigateurs, avec un code à 4 caractères ou un échange manuel de codes si le réseau bloque). |
 | **Énigme en solo** | L'ordinateur cache une mine, vous la cherchez seul. Le score est le nombre de rayons et de questions utilisés. |
 
-Le bouton « ? » en haut à droite rappelle le tableau des couleurs et les formes des gemmes.
+Une barre en bas donne accès à quatre pages : Accueil, Jouer, Statistiques et Réglages (apparence, notifications, sons, aide, règles en bref, sauvegarde). Le bouton « ? » en haut à droite rappelle les couleurs, les formes et les commandes.
 
 ### Le plateau
 
@@ -53,9 +53,11 @@ Chacun place ses gemmes à la main, par glisser-déposer ou en touchant la pièc
 - Parties à deux en ligne (asynchrone) ou en direct, et énigme en solo.
 - Reprise après fermeture de la page, sauvegarde automatique dans le navigateur, reconnexion après une coupure.
 - Revanche sans refaire la connexion.
+- Écran de fin avec le résultat. Après une défaite à deux, le perdant choisit de voir la solution ou de continuer à chercher : réponses calculées sur place, essais illimités, défaite toujours comptée, score envoyé au gagnant. Accepter une revanche met fin à la recherche.
+- Animation du point d'entrée puis de sortie d'un rayon, sans jamais dessiner le trajet en cours de partie. Vibration sur Android. Désactivée si le téléphone demande moins d'animations.
 - Pseudo affiché chez l'autre joueur (16 caractères au plus, non vérifié), obligatoire en ligne, facultatif en direct et en solo.
 - Plusieurs parties en ligne en même temps, listées à l'accueil avec reprise, suppression et mention « à vous ».
-- Notification « à vous », même application fermée, pour les parties en ligne : bouton « Me prévenir quand c'est à moi » dans la partie, à activer par chacun. Elle passe par un petit serveur Cloudflare (dépôt `orapa-push`) qui ne reçoit que l'adresse de notification, ni coup ni code. Les essais sont dans le mode debug : cinq touchers rapprochés sur le titre « Orapa Mine » l'affichent ou le masquent (bas de l'accueil).
+- Notification « à vous », même application fermée, pour les parties en ligne : bouton « Me prévenir quand c'est à moi » dans la partie, à activer par chacun. Elle passe par un petit serveur Cloudflare (dépôt `orapa-push`) qui ne reçoit que l'adresse de notification, ni coup ni code. Les essais sont dans le mode debug : cinq touchers rapprochés sur le titre « Orapa Mine » l'affichent ou le masquent (page Réglages).
 - Accueil en onglets (En ligne, En direct, Solo). En partie : grille en haut, outils compacts, bandeau « à vous » ou « en attente », journal avec pastilles de couleur. Le détail des commandes est dans « ? », onglet Jouer.
 - Lien d'invitation qui remplit le code (le code est placé après « # », il n'est pas envoyé à l'hébergeur).
 - Export de toutes les parties dans un fichier ; à l'import, une copie plus ancienne ne remplace pas une partie plus récente.
@@ -80,12 +82,15 @@ Le bouton « Énigme du jour » de l'accueil lance une énigme solo dont la mine
 
 - Règles de base uniquement, pour que tout le monde joue la même énigme.
 - Le score est le nombre d'actions (rayons et questions). Seule la première tentative de la journée compte. On peut rejouer, sans changer le score enregistré.
-- Le bouton « Copier mon résultat » prépare un texte à envoyer, sans révéler la mine.
+- La carte en tête d'accueil montre la série (jours d'affilée avec une énigme résolue, sans rattrapage), le record et les sept derniers jours.
+- « Copier pour Slack » prépare un texte avec emojis, sans révéler la mine : 🟦 pour un rayon, 🟪 pour une question.
+- L'historique des énigmes suit l'export et l'import de la sauvegarde.
+- Rappel facultatif à 20 h (heure de Paris) si l'énigme du jour n'a pas été faite, à activer dans Réglages. Le serveur garde l'adresse de notification, les clés de chiffrement du téléphone, le dernier jour fait et la série, rien sur les parties. Il faut un stockage KV sur le Worker.
 - La date est celle de l'appareil. Près de minuit, ou entre deux fuseaux horaires, deux joueurs peuvent donc avoir des énigmes différentes.
 
 ## Statistiques
 
-Elles sont calculées et gardées dans le navigateur (`localStorage`). Elles ne sont ni envoyées ni partagées, ne suivent pas une sauvegarde importée, et disparaissent si le navigateur vide ses données. Un bouton « Remettre à zéro » les efface.
+Elles sont calculées et gardées dans le navigateur (`localStorage`). Elles ne sont pas partagées (seul l'historique des énigmes du jour suit une sauvegarde exportée), et disparaissent si le navigateur vide ses données. Un bouton « Remettre à zéro » les efface.
 
 ## Installer sur un téléphone
 
@@ -132,7 +137,7 @@ Le jeu a besoin d'un seul service externe : une base **Firebase Realtime Databas
 
 ## Limites connues
 
-- Pas de notification quand le jeu est fermé : cela demande un serveur d'envoi, absent de la formule gratuite. Prévenez votre adversaire par votre messagerie habituelle.
+- La livraison d'une notification n'est pas garantie : mode concentration ou économie de batterie peuvent la retarder ou la masquer.
 - Un code de partie sert à un seul adversaire et à un seul appareil par joueur. Pour changer de téléphone en cours de partie, utiliser l'export et l'import de la sauvegarde.
 - Le compteur d'une partie commencée avant cette version sous-estime les questions de l'adversaire, qui ne sont comptées que depuis.
 - Le fichier d'export contient votre mine : ne l'envoyez pas à votre adversaire.
