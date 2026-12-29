@@ -243,12 +243,57 @@ button{border-radius:12px}
   #endCard{animation:appear .4s ease-out}
   @keyframes appear{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 }
+/* Logo, lancement, tutoriel, calendrier, duel, transfert */
+.top .logo{border-radius:9px;margin-right:8px;flex:none}
+.endGems img{border-radius:14px}
+#splash{position:fixed;inset:0;z-index:60;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:#0b1326;color:#fff;font-size:22px;pointer-events:none}
+#splash img{border-radius:26px}
+#tuto{position:fixed;inset:0;z-index:40;background:rgba(2,6,23,.82);overflow:auto;padding:max(12px,env(safe-area-inset-top)) 12px 20px}
+#tuto[hidden]{display:none}
+#tuto .card{max-width:520px;margin:0 auto}
+#tuto svg{width:100%;height:auto;display:block}
+#tuto .main{width:100%;margin-top:10px}
+.tutoTop{display:flex;justify-content:space-between;align-items:center}
+#tuto p{min-height:4.2em}
+.calHead{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;text-transform:capitalize}
+.calHead button{min-width:44px;font-size:20px}
+.calGrid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.calDow{text-align:center;font-size:12px;opacity:.7}
+.calGrid .calDay{display:flex;flex-direction:column;align-items:center;padding:2px 0;min-height:42px;min-width:0;border-radius:9px;font-size:11px;line-height:1.3}
+.calDay b{font-size:15px;min-height:1.3em}
+.calGrid .calDay.ok{background:#15803d;border-color:#15803d;color:#fff}
+.calGrid .calDay.ko{background:#7f1d1d;border-color:#7f1d1d;color:#fff}
+.calGrid .calDay.today{outline:2px solid #f59e0b;outline-offset:-1px}
+#duel{margin-top:10px;padding:10px;border-radius:12px;background:rgba(255,255,255,.09);text-align:left}
+#duel[hidden]{display:none}
+#duel p{margin:4px 0 0;font-size:14px}
+.moveCode{font:700 22px ui-monospace,monospace;text-align:center;letter-spacing:1px;user-select:all}
+#lobby #moveIn{width:100%;font-size:16px}
+.rpDraw{animation-name:rpDraw;animation-timing-function:linear;animation-fill-mode:forwards}
+@keyframes rpDraw{to{stroke-dashoffset:0}}
+.rpEnd{opacity:0;animation:rpEnd .2s forwards}
+@keyframes rpEnd{to{opacity:1}}
+@media (prefers-reduced-motion:no-preference){
+  .tutoHit{animation:tutoHit 1s ease-in-out infinite}
+  @keyframes tutoHit{50%{opacity:.45}}
+}
+.bd.tutoHit circle{stroke:#fbbf24!important;stroke-width:4!important}
 </style>
 </head>
 <body>
+<div id="tuto" role="dialog" aria-modal="true" aria-labelledby="tutoTitle" hidden>
+  <div class="card">
+    <div class="tutoTop"><span class="muted" id="tutoStep"></span><button id="tutoSkip">Passer</button></div>
+    <h2 id="tutoTitle"></h2>
+    <p id="tutoText" role="status"></p>
+    <div id="tutoBoard"></div>
+    <button class="main" id="tutoNext"></button>
+  </div>
+</div>
+<div id="splash" aria-hidden="true"><img src="icons/icon-192.png" alt="" width="112" height="112"><b>Orapa Mine</b></div>
 <main>
 <div class="top">
-  <h1>Orapa Mine</h1><span class="gems" aria-hidden="true"><svg viewBox="0 0 20 20"><polygon points="2,16 8,4 18,4 12,16" fill="#dc2626"/></svg><svg viewBox="0 0 20 20"><polygon points="2,17 10,3 18,17" fill="#2563eb"/></svg><svg viewBox="0 0 20 20"><polygon points="4,4 16,16 4,16" fill="#eab308"/></svg><svg viewBox="0 0 20 20"><polygon points="10,2 18,10 10,18 2,10" fill="#e2e8f0" stroke="#94a3b8"/></svg></span>
+  <img class="logo" src="icons/icon-192.png" alt="" width="34" height="34"><h1>Orapa Mine</h1>
   <div class="topbtns">
     <button id="btnGames" hidden>Jeux</button><button id="btnHome" hidden aria-label="Retour à l'accueil" title="Retour à l'accueil">Accueil</button>
     <button id="btnHelp" aria-label="Aide : couleurs et formes" title="Aide : couleurs et formes">?</button>
@@ -299,6 +344,7 @@ button{border-radius:12px}
     <p id="dailyInfo" class="heroText"></p>
     <div class="days" id="dailyDays"></div>
     <button id="btnDaily" class="heroBtn"></button>
+    <div id="duel" hidden></div>
     <button id="btnDailyShare" class="heroBtn ghost" disabled>Copier pour Slack</button>
     <p id="dailyFoot" class="heroText foot"></p>
   </div>
@@ -371,7 +417,7 @@ button{border-radius:12px}
   </div>
   <div class="card" data-page="set">
     <h2>Aide</h2>
-    <button id="btnHelp2">Règles, couleurs et commandes</button>
+    <button id="btnHelp2">Règles, couleurs et commandes</button> <button id="btnTuto">Revoir le tutoriel</button>
   </div>
   <details class="card" data-page="set">
     <summary>Règles en bref</summary>
@@ -388,12 +434,28 @@ button{border-radius:12px}
     <div class="row"><button id="btnImport">Importer le texte collé</button></div>
     <p id="backupMsg" class="muted" style="margin:4px 0 0"></p>
   </details>
-  <details data-page="stats" class="card" id="statsCard">
+  <div data-page="stats" class="card" id="calCard">
+    <h2>Calendrier des énigmes</h2>
+    <div class="calHead"><button id="calPrev" aria-label="Mois précédent">‹</button><b id="calMonth"></b><button id="calNext" aria-label="Mois suivant">›</button></div>
+    <div id="calGrid" class="calGrid"></div>
+    <p id="calInfo" class="muted" role="status"></p>
+    <p id="calSum" class="muted"></p>
+  </div>
+  <details data-page="stats" class="card" id="statsCard" open>
     <summary>Statistiques</summary>
     <div id="statsBody" style="margin-top:8px"></div>
     <p class="muted" style="margin:8px 0;font-size:13px">Ces chiffres restent dans ce navigateur : ils ne sont ni envoyés ni partagés, et seuls les jours de l'énigme suivent une sauvegarde.</p>
     <div class="row"><button id="btnStatsReset">Remettre à zéro</button></div>
   </details>
+  <div data-page="set" class="card" id="moveCard">
+    <h2>Changer de téléphone</h2>
+    <p class="muted">Parties, série et statistiques passent d'un appareil à l'autre avec un code valable 24 heures. Ne jouez pas ensuite les mêmes parties sur les deux.</p>
+    <div class="row"><button id="btnMoveOut">Créer un code (ancien téléphone)</button></div>
+    <p id="moveCode" class="moveCode" hidden></p>
+    <input id="moveIn" placeholder="Code à 12 caractères" autocapitalize="characters" autocomplete="off">
+    <div class="row"><button id="btnMoveIn">Récupérer (nouveau téléphone)</button></div>
+    <p id="moveMsg" class="muted" role="status"></p>
+  </div>
   <details data-page="set" class="card" id="advCard" hidden>
     <summary>Mode debug (tests)</summary>
     <p class="muted" style="font-size:13px">Version des sauvegardes : <span id="ver"></span></p>
@@ -457,7 +519,7 @@ button{border-radius:12px}
     <p id="setupMsg" style="margin:4px 0 0"></p>
   </div>
   <div class="card hero" id="endCard" hidden>
-    <div class="endGems" aria-hidden="true"></div>
+    <div class="endGems" aria-hidden="true"><img src="icons/icon-192.png" alt="" width="56" height="56"></div>
     <div class="heroTitle" id="endTitle"></div>
     <p class="heroText" id="endText"></p>
     <div class="flame" id="endStreak" hidden></div>
@@ -600,23 +662,24 @@ function trace(grid,n){
 // (x = colonne, y = ligne, origine en haut à gauche de la grille). Sert au replay.
 function tracePath(grid,n){
   const b=borderCell(n); let d=(b.side+2)%4, r=b.r, c=b.c;
-  const pts=[[c+.5-DC[d]*.5,r+.5-DR[d]*.5]], set=new Set();
+  const pts=[[c+.5-DC[d]*.5,r+.5-DR[d]*.5]], set=new Set(), keys=[];   // keys[i] : couleur du segment i
   let absorbed=false, lastR=r, lastC=c;
   for(let guard=0;guard<5000&&inG(r,c);guard++){
     const cell=grid[r][c];
     lastR=r; lastC=c;
     if(cell){
-      if(cell.s===4) return {pts,exit:null,key:'',unknown:true};
-      if(cell.col==='K'){ pts.push([c+.5-DC[d]*.5,r+.5-DR[d]*.5]); return {pts,exit:null,key:'',absorbed:true}; }
+      if(cell.s===4) return {pts,keys,exit:null,key:'',unknown:true};
+      if(cell.col==='K'){ keys.push(mixKey(set)); pts.push([c+.5-DC[d]*.5,r+.5-DR[d]*.5]); return {pts,keys,exit:null,key:'',absorbed:true}; }
+      const before=mixKey(set);
       set.add(cell.col);
       const e=(d+2)%4;
-      if(cell.s<0 || e===cell.s || e===(cell.s+1)%4){ pts.push([c+.5-DC[d]*.5,r+.5-DR[d]*.5]); d=e; }   // demi-tour sur la face
-      else { pts.push([c+.5,r+.5]); d=(e===(cell.s+2)%4)?(cell.s+3)%4:(cell.s+2)%4; }                      // virage au centre
+      if(cell.s<0 || e===cell.s || e===(cell.s+1)%4){ keys.push(before); pts.push([c+.5-DC[d]*.5,r+.5-DR[d]*.5]); d=e; }   // demi-tour sur la face
+      else { keys.push(before); pts.push([c+.5,r+.5]); d=(e===(cell.s+2)%4)?(cell.s+3)%4:(cell.s+2)%4; }                      // virage au centre
     }
     r+=DR[d]; c+=DC[d];
   }
-  pts.push([lastC+.5+DC[d]*.5,lastR+.5+DR[d]*.5]);
-  return {pts,exit:borderIndex(r-DR[d],c-DC[d],d),key:mixKey(set)};
+  keys.push(mixKey(set)); pts.push([lastC+.5+DC[d]*.5,lastR+.5+DR[d]*.5]);
+  return {pts,keys,exit:borderIndex(r-DR[d],c-DC[d],d),key:mixKey(set)};
 }
 function rot(a){const H=Math.max(...a.map(x=>x[0]))+1;return a.map(([r,c,k])=>[c,H-1-r,k<0?k:(k+1)%4]);}
 function mirror(a){const W=Math.max(...a.map(x=>x[1]))+1;return a.map(([r,c,k])=>[r,W-1-c,k<0?k:3-k]);}
@@ -946,7 +1009,7 @@ function handleMsg(m){
       addLog(`${oppCap()} : question sur ${cellName(m.r,m.c)}`); G.turn=role; break;
     }
     case 'rematch': G.oppRematch=true; tryRematch(); break;
-    case 'name': G.oppName=cleanName(m.name); break;
+    case 'name': G.oppName=cleanName(m.name); rememberFriend(); break;
     case 'hunt': G.oppHunt=Math.max(0,m.actions|0); addLog(`${oppCap()} : a fini par trouver (${pl(G.oppHunt,'action')})`); break;
     case 'push': G.oppPush=typeof m.ep==='string'&&m.ep.length<1000&&m.ep.startsWith('https://')?m.ep:''; break;
     case 'askRes': {
@@ -1387,7 +1450,7 @@ function renderEnd(){
   const card=$('endCard'), over=!!(G.over&&G.phase==='play'&&!G.lost);
   card.hidden=!over;
   if(!over) return;
-  $('endCard').querySelector('.endGems').innerHTML=document.querySelector('.gems').innerHTML;
+  
   const won=G.winner===role, mine=G.rays.length+G.asks.length, theirs=(G.oppRays||[]).length+(G.oppAskN||0);
   let title,text;
   if(G.solo){
@@ -1504,7 +1567,7 @@ function recordEnd(){
     if(G.daily){
       // seul le premier essai du jour compte
       if(!st.daily[G.daily]) st.daily[G.daily]={solved,actions:G.actions,rays:G.rays.length,asks:G.asks.length,tries:2-G.attempts,seq:G.seq||''};
-      setTimeout(remindSync,500);
+      setTimeout(()=>{ remindSync(); duelSync(true); },500);
     } else {
       st.solo.played++;
       if(solved){ st.solo.solved++; st.solo.sum+=G.actions; st.solo.best=st.solo.best===null?G.actions:Math.min(st.solo.best,G.actions); }
@@ -1600,7 +1663,28 @@ document.addEventListener('visibilitychange',()=>{ if(!document.hidden) renderDa
 
 // ---------- Replay de fin de partie ----------
 // Une fois les deux mines révélées, on rejoue chaque rayon, un par un, sur la mine concernée.
-const RP={tab:'opp',i:0,timer:null};
+const RP={tab:'opp',i:0,timer:null,anim:null};
+const calm=()=>{ try{ return matchMedia('(prefers-reduced-motion: reduce)').matches; }catch(e){ return false; } };
+// Trajet d'un rayon, segment par segment : il se dessine et change de couleur à chaque gemme touchée.
+// elapsed = temps déjà écoulé depuis le début de l'animation (null : trajet fixe).
+function raySegments(path,elapsed){
+  const at=([x,y])=>[M+x*CS,M+y*CS];
+  const lens=path.pts.slice(1).map((p,i)=>{const [x1,y1]=at(path.pts[i]),[x2,y2]=at(p); return Math.hypot(x2-x1,y2-y1);});
+  const total=lens.reduce((x,y)=>x+y,0), dur=Math.min(1500,total*3), anim=elapsed!==null&&!calm()&&elapsed<dur+100;
+  let done=0, under='', over='';
+  lens.forEach((len,i)=>{
+    const [x1,y1]=at(path.pts[i]),[x2,y2]=at(path.pts[i+1]), key=path.keys[i]||'';
+    const color=path.absorbed?'#ffffff':key===''?'#e2e8f0':MIX[key][1];
+    const style=anim?` class="rpDraw" style="stroke-dasharray:${len} ${len+20};stroke-dashoffset:${len+6};animation-duration:${Math.max(1,dur*len/total)}ms;animation-delay:${dur*done/total-elapsed}ms"`:(path.absorbed?' stroke-dasharray="7 5"':'');
+    const line=`x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"`;
+    under+=`<line ${line} stroke="#000" stroke-width="8" opacity=".45"${style}/>`;
+    over+=`<line ${line} stroke="${color}" stroke-width="4.5" opacity="${key===''&&!path.absorbed?'.75':'1'}"${style}/>`;
+    done+=len;
+  });
+  const [ex,ey]=at(path.pts[path.pts.length-1]);
+  over+=`<circle cx="${ex}" cy="${ey}" r="5" fill="${path.absorbed?'#ef4444':'#fff'}" stroke="#000" stroke-width="1.5"${anim?` class="rpEnd" style="animation-delay:${dur-elapsed}ms"`:''}/>`;
+  return under+over;
+}
 // la couleur « transparente » du jeu est un bleu nuit presque noir : trop sombre pour un trait sur le plateau
 const rpColor=pt=>pt.absorbed?'#ffffff':(pt.key===''?'#cbd5e1':MIX[pt.key][1]);
 function rpStop(){ if(RP.timer){ clearInterval(RP.timer); RP.timer=null; } }
@@ -1636,11 +1720,9 @@ function renderReplay(){
   });
   const cur=paths[RP.i];
   if(cur){
-    const pts=cur.pts.map(px).join(' ');
-    ov+=`<polyline points="${pts}" stroke="#000" stroke-width="8" opacity=".45"/>`;
-    ov+=`<polyline points="${pts}" stroke="${rpColor(cur)}" stroke-width="4.5"${cur.absorbed?' stroke-dasharray="7 5"':''}/>`;
-    const e=cur.pts[cur.pts.length-1]; 
-    ov+=`<circle cx="${M+e[0]*CS}" cy="${M+e[1]*CS}" r="5" fill="${cur.absorbed?'#ef4444':'#fff'}" stroke="#000" stroke-width="1.5"/>`;
+    const k=RP.tab+'|'+RP.i+'|'+G.gid+'|'+(G.daily||'');
+    if(!RP.anim||RP.anim.k!==k) RP.anim={k,t:Date.now()};
+    ov+=raySegments(cur,Date.now()-RP.anim.t);
   }
   ov+='</g>';
   svg=svg.replace(/<\/svg>$/,ov+'</svg>');
@@ -1660,8 +1742,8 @@ $('rpPlay').onclick=()=>{
   if(RP.timer){ rpStop(); renderReplay(); return; }
   const N=rpData().rays.length; if(N<2) return;
   if(RP.i>=N-1) RP.i=0;
-  renderReplay();
-  RP.timer=setInterval(()=>{ if(RP.i>=N-1){ rpStop(); renderReplay(); return; } RP.i++; renderReplay(); },1400);
+  RP.anim=null; renderReplay();
+  RP.timer=setInterval(()=>{ if(RP.i>=N-1){ rpStop(); renderReplay(); return; } RP.i++; renderReplay(); },2100);
   renderReplay();
 };
 $('rpTabOpp').onclick=()=>{ rpStop(); RP.tab='opp'; RP.i=0; renderReplay(); };
@@ -1915,7 +1997,7 @@ function mergeDaily(d){
     st.daily[k]={solved:!!v.solved,actions:num(v.actions),rays:Math.min(200,num(v.rays)),asks:Math.min(200,num(v.asks)),tries:num(v.tries),seq:String(v.seq||'').replace(/[^rq]/g,'').slice(0,200)};
     n++;
   }
-  if(n){ saveStats(st); renderDaily(); renderStats(); }
+  if(n){ saveStats(st); renderDaily(); renderStats(); renderCal(); }
 }
 function validSave(sv){
   const g=sv&&sv.G;
@@ -2826,6 +2908,208 @@ $('btnRemindTest').onclick=async()=>{
 };
 remindRender(); remindSync();
 document.addEventListener('visibilitychange',()=>{ if(!document.hidden) remindSync(); });
+// ---------- Écran de lancement ----------
+(()=>{ const sp=$('splash'); let seen=false; try{ seen=!!sessionStorage.getItem('orapamine-splash'); sessionStorage.setItem('orapamine-splash','1'); }catch(e){}
+  if(seen) sp.remove(); else setTimeout(()=>sp.remove(),calm()?500:1300); })();
+
+// ---------- Tutoriel ----------
+const TUTO_KEY='orapamine-tuto';
+const TUTO={gems:[[2,'B',0,0],[1,'R',0,3],[0,'Y',6,0]],rays:[1,3],exits:[35,4],cell:[6,0]};
+let tutoAt=0, tutoRay=null;
+function tutoGrid(){
+  const g=Array.from({length:ROWS},()=>Array(COLS).fill(null));
+  TUTO.gems.forEach(([shape,col,r,c],i)=>BASE[shape].cells.forEach(([dr,dc,k])=>{ g[r+dr][c+dc]={col,s:k,g:i}; }));
+  return g;
+}
+const TUTO_STEPS=[
+  {title:'La mine est cachée',text:`Des gemmes sont enfouies dans la grille. Pour les trouver, envoyez un rayon : touchez le point ${lbl(TUTO.rays[0])}, qui clignote.`,tap:'ray0'},
+  {title:'Rebond et couleur',text:`Le rayon a tourné sur la face en biais d'une gemme. Il ressort en ${lbl(TUTO.exits[0])}, coloré en bleu : il a touché la gemme bleue.`,show:[0],next:'Continuer'},
+  {title:'Les couleurs se mélangent',text:`Envoyez un autre rayon : touchez le point ${lbl(TUTO.rays[1])}.`,show:[0],tap:'ray1'},
+  {title:'Bleu et rouge font violet',text:`Ce rayon a touché deux gemmes et ressort en ${lbl(TUTO.exits[1])}, violet.`,show:[0,1],next:'Continuer'},
+  {title:'Interroger une case',text:"Autre action possible : demander ce qu'il y a dans une case. Touchez la case qui clignote.",show:[0,1],tap:'cell'},
+  {title:'À vous de jouer',text:"Il y avait du jaune. Quand vous pensez connaître toute la mine, proposez votre solution : à deux, vous avez deux essais. Le premier qui trouve gagne.",show:[0,1,2],next:'Terminer'}
+];
+function tutoRender(){
+  const step=TUTO_STEPS[tutoAt], grid=tutoGrid(), shown=new Set(step.show||[]);
+  $('tutoStep').textContent=`${tutoAt+1} sur ${TUTO_STEPS.length}`;
+  $('tutoTitle').textContent=step.title; $('tutoText').textContent=step.text;
+  $('tutoNext').hidden=!step.next; $('tutoNext').textContent=step.next||'';
+  const badge={}; const ray=tutoRay===null?null:tracePath(grid,TUTO.rays[tutoRay]);
+  if(ray){ const b={letter:lbl(TUTO.rays[tutoRay]),key:ray.key,abs:false}; badge[TUTO.rays[tutoRay]]=b; badge[ray.exit]=b; }
+  let svg=boardSVG((r,c)=>{ const v=grid[r][c]; return v&&shown.has(v.g)?v:null; },badge,true,null,'host');
+  let over='<g pointer-events="none" fill="none" stroke-linecap="round">';
+  if(ray) over+=raySegments(ray,0);
+  if(step.tap==='cell'){ const [r,c]=TUTO.cell; over+=`<rect class="tutoHit" x="${M+c*CS+2}" y="${M+r*CS+2}" width="${CS-4}" height="${CS-4}" rx="6" fill="none" stroke="#fbbf24" stroke-width="4"/>`; }
+  $('tutoBoard').innerHTML=svg.replace(/<\/svg>$/,over+'</g></svg>');
+  if(step.tap&&step.tap!=='cell'){ const g=$('tutoBoard').querySelector(`[data-n="${TUTO.rays[+step.tap.slice(3)]}"]`); g.classList.add('tutoHit'); }
+}
+function tutoOpen(){ tutoAt=0; tutoRay=null; $('tuto').hidden=false; tutoRender(); $('tutoSkip').focus(); }
+function tutoClose(){ $('tuto').hidden=true; try{ localStorage.setItem(TUTO_KEY,'1'); }catch(e){} }
+function tutoGo(ray){ tutoRay=ray; tutoAt++; tutoRender(); }
+$('tutoBoard').onclick=e=>{
+  const step=TUTO_STEPS[tutoAt]; if(!step.tap) return;
+  if(step.tap==='cell'){
+    const c=e.target.closest('.cell'); if(c&&+c.dataset.r===TUTO.cell[0]&&+c.dataset.c===TUTO.cell[1]) tutoGo(null);
+    return;
+  }
+  const i=+step.tap.slice(3), g=e.target.closest('[data-n]');
+  if(g&&+g.dataset.n===TUTO.rays[i]) tutoGo(i);
+};
+$('tutoNext').onclick=()=>{ if(tutoAt>=TUTO_STEPS.length-1){ tutoClose(); showPage('home'); return; } tutoRay=null; tutoAt++; tutoRender(); };
+$('tutoSkip').onclick=tutoClose;
+$('btnTuto').onclick=tutoOpen;
+// Ouverture automatique : seulement pour quelqu'un qui n'a encore rien joué ici.
+function tutoFirstTime(){
+  if(/^(localhost|127\.0\.0\.1)$/.test(location.hostname)&&!/[?&]tuto\b/.test(location.search)) return;
+  let seen=true; try{ seen=!!(localStorage.getItem(TUTO_KEY)||localStorage.getItem(STATS_KEY)||localStorage.getItem(SAVE_KEY)||localStorage.getItem(GAMES_KEY)); }catch(e){}
+  if(!seen&&!location.hash) tutoOpen();
+}
+
+// ---------- Calendrier ----------
+let calShift=0;
+function renderCal(){
+  const st=loadStats(), now=new Date(), first=new Date(now.getFullYear(),now.getMonth()+calShift,1);
+  $('calMonth').textContent=first.toLocaleDateString('fr-FR',{month:'long',year:'numeric'});
+  $('calNext').disabled=calShift>=0;
+  const count=new Date(first.getFullYear(),first.getMonth()+1,0).getDate();
+  let html=['L','M','M','J','V','S','D'].map(d=>`<span class="calDow" aria-hidden="true">${d}</span>`).join('')+'<span></span>'.repeat((first.getDay()+6)%7), solved=0, played=0;
+  for(let i=1;i<=count;i++){
+    const d=new Date(first.getFullYear(),first.getMonth(),i), k=dayKey(d), x=st.daily[k], today=k===todayStr();
+    if(x){ played++; if(x.solved) solved++; }
+    const what=x?(x.solved?`résolue en ${pl(x.actions,'action')}`:'non résolue'):'pas jouée';
+    html+=`<button class="calDay${x?(x.solved?' ok':' ko'):''}${today?' today':''}" data-k="${k}" aria-label="${dateFr(k)} : ${what}"><span>${i}</span><b>${x?(x.solved?x.actions:'✕'):''}</b></button>`;
+  }
+  $('calGrid').innerHTML=html;
+  $('calInfo').textContent='Touchez un jour pour le détail. Le grand chiffre est le nombre d\'actions.';
+  $('calSum').textContent=`Ce mois : ${solved} résolue${solved>1?'s':''} sur ${pl(played,'jouée')}. Meilleure série : ${pl(bestStreak(st),'jour')}.`;
+}
+$('calPrev').onclick=()=>{ calShift--; renderCal(); };
+$('calNext').onclick=()=>{ if(calShift<0){ calShift++; renderCal(); } };
+$('calGrid').onclick=e=>{
+  const b=e.target.closest('.calDay'); if(!b) return;
+  const x=loadStats().daily[b.dataset.k];
+  $('calInfo').textContent=`${dateFr(b.dataset.k)} : ${x?(x.solved?`résolue en ${pl(x.actions,'action')}`:'non résolue')+` (${pl(x.rays,'rayon')}, ${pl(x.asks,'question')})`:'pas jouée'}.`;
+};
+
+// ---------- Échanges chiffrés par le serveur (duel du jour, changement de téléphone) ----------
+async function sharedKey(secret,salt){
+  const base=await crypto.subtle.importKey('raw',te.encode(secret),'PBKDF2',false,['deriveBits']);
+  const bits=new Uint8Array(await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt:te.encode(salt),iterations:100000},base,512));
+  return {key:await crypto.subtle.importKey('raw',bits.slice(0,32),'AES-GCM',false,['encrypt','decrypt']),id:[...bits.slice(32,48)].map(x=>x.toString(16).padStart(2,'0')).join('')};
+}
+async function seal(key,obj,aad){
+  const iv=crypto.getRandomValues(new Uint8Array(12));
+  const ct=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:te.encode(aad)},key,te.encode(JSON.stringify(obj))));
+  const out=new Uint8Array(12+ct.length); out.set(iv); out.set(ct,12); return b64(out);
+}
+async function unseal(key,str,aad){
+  const raw=unb64(str);
+  return JSON.parse(td.decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:raw.slice(0,12),additionalData:te.encode(aad)},key,raw.slice(12))));
+}
+const serverHas=async()=>{ try{ return !!(await (await fetch(PUSH_URL,{cache:'no-store'})).json()).partage; }catch(e){ return false; } };
+
+// ---------- Duel du jour : les adversaires des parties en ligne ----------
+const FRIENDS_KEY='orapamine-friends';
+const loadFriends=()=>{ try{ return JSON.parse(localStorage.getItem(FRIENDS_KEY))||{}; }catch(e){ return {}; } };
+const saveFriends=f=>{ try{ localStorage.setItem(FRIENDS_KEY,JSON.stringify(f)); }catch(e){} };
+function rememberFriend(){
+  if(!G.box||!G.box.code||!role) return;
+  const f=loadFriends(); f[G.box.code]={name:G.oppName||(f[G.box.code]&&f[G.box.code].name)||'',role}; saveFriends(f); duelSync(true);
+}
+function allFriends(){
+  const f=loadFriends(); let changed=false;
+  for(const rec of Object.values(loadGames())){
+    const code=rec.G&&rec.G.box&&rec.G.box.code; if(!code||!rec.G.oppName) continue;
+    if(!f[code]||f[code].name!==rec.G.oppName){ f[code]={name:rec.G.oppName,role:rec.role}; changed=true; }
+  }
+  if(changed) saveFriends(f);
+  return f;
+}
+const duelKeys={}; let duelBusy=false, duelLast=0, duelRows=[], duelNote='';
+function renderDuel(){
+  const st=loadStats(), mine=st.daily[todayStr()], box=$('duel');
+  box.hidden=!mine||!PUSH_URL; if(box.hidden) return;
+  box.textContent='';
+  const head=document.createElement('b'); head.textContent='Duel du jour'; box.appendChild(head);
+  const line=t=>{ const p=document.createElement('p'); p.textContent=t; box.appendChild(p); };
+  if(!Object.keys(allFriends()).length) return line('Jouez une partie en ligne avec un ami pour comparer vos énigmes.');
+  if(duelNote) return line(duelNote);
+  if(!duelRows.length) return line('Recherche des scores…');
+  duelRows.forEach(x=>line(x.text));
+}
+async function duelSync(force){
+  renderDuel();
+  const day=todayStr(), mine=loadStats().daily[day], friends=Object.entries(allFriends());
+  if(!PUSH_URL||!mine||!friends.length||duelBusy||(!force&&Date.now()-duelLast<30000)) return;
+  duelBusy=true; duelLast=Date.now();
+  try{
+    if(!(await serverHas())){ duelNote='Le duel n\'est pas encore disponible sur le serveur.'; return; }
+    const rows=new Map();
+    for(const [code,f] of friends){
+      try{
+        const k=duelKeys[code]||(duelKeys[code]=await sharedKey(code,'orapamine-duel-v1'));
+        const me=f.role==='host'?'a':'b', them=me==='a'?'b':'a';
+        await remindPost({action:'duelPut',id:k.id,day,who:me,data:await seal(k.key,{name:getPseudo(),solved:!!mine.solved,actions:mine.actions},day+me)});
+        const o=await remindPost({action:'duelGet',id:k.id,day,who:them});
+        const theirs=o.data?await unseal(k.key,o.data,day+them):null;
+        const name=cleanName(theirs&&theirs.name||f.name)||'Adversaire';
+        const text=!theirs?`${name} n'a pas encore joué.`
+          :!theirs.solved?`${name} n'a pas trouvé.${mine.solved?' Vous l\'emportez.':''}`
+          :`${name} : ${pl(theirs.actions|0,'action')}, vous : ${mine.solved?pl(mine.actions,'action'):'non trouvée'}.`+(!mine.solved?'':theirs.actions>mine.actions?' Vous l\'emportez.':theirs.actions<mine.actions?` ${name} l'emporte.`:' Égalité.');
+        // plusieurs parties avec la même personne : on garde la ligne qui porte un score
+        const id=name.toLowerCase(); if(!rows.has(id)||theirs) rows.set(id,{text});
+      }catch(e){}
+    }
+    duelRows=[...rows.values()]; duelNote=duelRows.length?'':'Scores indisponibles pour le moment.';
+  } finally { duelBusy=false; renderDuel(); }
+}
+duelSync(true);
+setInterval(()=>{ if(!document.hidden&&document.body.dataset.page==='home') duelSync(); },30000);
+document.addEventListener('visibilitychange',()=>{ if(!document.hidden) duelSync(); });
+
+// ---------- Changer de téléphone ----------
+const moveMsg=t=>{ $('moveMsg').textContent=t; };
+function movePayload(){
+  const all=Object.values(loadGames()), last=loadSave();
+  if(last&&!last.G.box) all.push(last);
+  return {app:'orapamine',all,stats:loadStats(),friends:allFriends(),pseudo:getPseudo()};
+}
+function moveApply(o){
+  const had=loadStats(), fresh=!had.duo.played&&!had.solo.played&&!Object.keys(had.daily).length, st=o.stats;
+  if(fresh&&st&&st.v===1&&st.duo&&st.solo&&st.daily){ const clean=emptyStats(); saveStats({...clean,duo:{...clean.duo,...st.duo},solo:{...clean.solo,...st.solo},vs:st.vs}); }
+  mergeDaily(st&&st.daily);
+  saveFriends({...(o.friends||{}),...loadFriends()});
+  if(!getPseudo()&&o.pseudo){ $('pseudo').value=cleanName(o.pseudo); $('pseudo').oninput(); }
+  if(Array.isArray(o.all)&&o.all.length) importAll(o.all); else refreshGames();
+  renderStats(); renderDaily(); renderCal(); duelSync(true);
+  return fresh;
+}
+$('btnMoveOut').onclick=async()=>{
+  $('moveCode').hidden=true; moveMsg('Envoi…');
+  try{
+    if(!(await serverHas())) return moveMsg('Le transfert n\'est pas encore disponible sur le serveur.');
+    const code=boxNewCode(), k=await sharedKey(code,'orapamine-move-v1');
+    const o=await remindPost({action:'movePut',id:k.id,data:await seal(k.key,movePayload(),'move')});
+    if(!o.ok) return moveMsg('Échec : '+(o.error||'envoi refusé')+'.');
+    $('moveCode').textContent=fmtCode(code); $('moveCode').hidden=false;
+    moveMsg('Saisissez ce code sur le nouveau téléphone dans les 24 heures. Il donne accès à vos mines : ne le partagez pas.');
+  }catch(e){ moveMsg('Échec : serveur injoignable.'); }
+};
+$('btnMoveIn').onclick=async()=>{
+  const code=normCode($('moveIn').value);
+  if(!code) return moveMsg('Code incomplet : 12 caractères attendus.');
+  moveMsg('Récupération…');
+  try{
+    const k=await sharedKey(code,'orapamine-move-v1'), o=await remindPost({action:'moveGet',id:k.id});
+    if(!o.data) return moveMsg('Rien trouvé pour ce code. Il a pu expirer ; après sa création, patientez une minute.');
+    const fresh=moveApply(await unseal(k.key,o.data,'move'));
+    $('moveIn').value='';
+    remindPost({action:'moveDel',id:k.id}).catch(()=>{});
+    moveMsg(fresh?'Données récupérées.':'Données récupérées. Les statistiques de ce téléphone sont conservées, seuls les jours d\'énigme manquants ont été ajoutés.');
+  }catch(e){ moveMsg('Échec : code ou serveur incorrect.'); }
+};
+
+renderCal(); tutoFirstTime();
 // Mode debug : cinq touchers rapprochés sur le titre l'activent ou le coupent.
 const DEBUG_KEY='orapamine-debug';
 let debugOn=false, debugTaps=0, debugLast=0;

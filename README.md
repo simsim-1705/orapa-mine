@@ -60,6 +60,11 @@ Chacun place ses gemmes à la main, par glisser-déposer ou en touchant la pièc
 - Notification « à vous », même application fermée, pour les parties en ligne : bouton « Me prévenir quand c'est à moi » dans la partie, à activer par chacun. Elle passe par un petit serveur Cloudflare (dépôt `orapa-push`) qui ne reçoit que l'adresse de notification, ni coup ni code. Les essais sont dans le mode debug : cinq touchers rapprochés sur le titre « Orapa Mine » l'affichent ou le masquent (page Réglages).
 - Accueil en onglets (En ligne, En direct, Solo). En partie : grille en haut, outils compacts, bandeau « à vous » ou « en attente », journal avec pastilles de couleur. Le détail des commandes est dans « ? », onglet Jouer.
 - Lien d'invitation qui remplit le code (le code est placé après « # », il n'est pas envoyé à l'hébergeur).
+- Tutoriel en six étapes, proposé à la première ouverture et rejouable depuis Réglages.
+- Replay en fin de partie : chaque rayon se trace et change de couleur à chaque gemme touchée.
+- Calendrier des énigmes du jour dans Statistiques.
+- Duel du jour : une fois votre énigme jouée, vous voyez le score des amis avec qui vous avez une partie en ligne. Les scores sont chiffrés avec une clé dérivée du code de la partie ; le serveur les garde 8 jours.
+- Changement de téléphone : un code à 12 caractères transfère parties, série, statistiques, amis et pseudo. Le dépôt est chiffré et effacé après récupération, au plus tard après 24 heures. Ne pas jouer ensuite les mêmes parties sur les deux appareils. Les autorisations de notification sont à redonner.
 - Export de toutes les parties dans un fichier ; à l'import, une copie plus ancienne ne remplace pas une partie plus récente.
 - Statistiques par adversaire, pour les parties terminées à partir de cette version.
 - Bouton « Jeux » vers le menu, quand celui-ci est publié à la racine de la même adresse.
@@ -85,7 +90,7 @@ Le bouton « Énigme du jour » de l'accueil lance une énigme solo dont la mine
 - La carte en tête d'accueil montre la série (jours d'affilée avec une énigme résolue, sans rattrapage), le record et les sept derniers jours.
 - « Copier pour Slack » prépare un texte avec emojis, sans révéler la mine : 🟦 pour un rayon, 🟪 pour une question.
 - L'historique des énigmes suit l'export et l'import de la sauvegarde.
-- Rappel facultatif à 20 h (heure de Paris) si l'énigme du jour n'a pas été faite, à activer dans Réglages. Le serveur garde l'adresse de notification, les clés de chiffrement du téléphone, le dernier jour fait et la série, rien sur les parties. Il faut un stockage KV sur le Worker.
+- Rappel facultatif à 20 h (heure de Paris) si l'énigme du jour n'a pas été faite, à activer dans Réglages. Le serveur garde l'adresse de notification, les clés de chiffrement du téléphone, le dernier jour fait et la série, rien sur les parties. Il faut un stockage KV sur le Worker, qui sert aussi au duel et au changement de téléphone.
 - La date est celle de l'appareil. Près de minuit, ou entre deux fuseaux horaires, deux joueurs peuvent donc avoir des énigmes différentes.
 
 ## Statistiques
