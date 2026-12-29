@@ -144,6 +144,40 @@ button.main{background:var(--accent);color:var(--onaccent);border-color:var(--ac
 #game #boxCard summary strong{font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}
 #game h2{font-size:13px}
 .top h1{-webkit-user-select:none;user-select:none;touch-action:manipulation}
+/* Accueil en onglets */
+.tab-off{display:none!important}
+#lobbyTabs{margin:0 0 12px}
+#lobbyTabs button{border-radius:18px}
+/* Partie : grille d'abord, outils compacts */
+#game .card{margin-bottom:8px}
+#playTools{margin-top:10px}
+#modes{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin:0}
+#modes button{padding:8px 2px;font-size:13px;min-height:40px}
+#hint{margin:6px 0!important;font-size:13px}
+#palColors{display:grid;grid-template-columns:repeat(6,1fr);gap:4px;margin:0 0 4px}
+#palColors.many{grid-template-columns:repeat(4,1fr)}
+#palColors button{display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 0;font-size:11px;min-width:0}
+#palColors .sw{margin:0}
+#palShapes{display:grid;grid-template-columns:repeat(6,1fr);gap:4px;margin:0}
+#palShapes button{min-width:0;min-height:36px}
+/* Bandeau de tour */
+#statusCard{display:flow-root;border-left-width:6px}
+#statusCard[data-state=mine]{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 14%,var(--panel))}
+#statusCard[data-state=wait]{border-left-color:var(--muted)}
+#statusCard[data-state=over]{border-left-color:var(--text)}
+#statusCard[data-state=mine] #status::before{content:"▶ ";content:"▶ " / ""}
+#statusCard[data-state=wait] #status::before{content:"⏳ ";content:"⏳ " / ""}
+#statusCard[data-state=over] #status::before{content:"⚑ ";content:"⚑ " / ""}
+#btnPushGame{float:right;width:40px;height:40px;padding:0;border-radius:20px;font-size:18px;margin-left:8px}
+/* Extensions */
+.opt.ext{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:start;margin:10px 0}
+.extTxt{display:flex;flex-direction:column}
+.extTxt small{font-size:13px}
+.extOpp{font-size:13px;text-align:right}
+/* Journal */
+ol#log li.opp{color:var(--muted)}
+ol#log li.last{font-weight:600;color:var(--text)}
+ol#log .sw{margin:0 4px}
 </style>
 </head>
 <body>
@@ -167,11 +201,25 @@ button.main{background:var(--accent);color:var(--onaccent);border-color:var(--ac
     <div class="tabs" role="tablist">
       <button id="tabColors" class="on" role="tab" aria-selected="true">Couleurs</button>
       <button id="tabShapes" role="tab" aria-selected="false">Formes</button>
+      <button id="tabPlay" role="tab" aria-selected="false">Jouer</button>
     </div>
     <div id="paneColors">
       <p class="muted" style="margin:10px 0 0">La couleur annoncée en sortie dépend des gemmes que le rayon a touchées.</p>
       <div id="helpTable"></div>
       <ul id="helpNotes"></ul>
+    </div>
+    <div id="panePlay" hidden>
+      <h2 style="margin-top:12px">En ligne</h2>
+      <p>Créez une partie et donnez le code une seule fois. Vos coups attendent dans une boîte aux lettres chiffrée : rouvrez le jeu pour reprendre. Il la relit toutes les 2 secondes quand il est ouvert.</p>
+      <p>La cloche, en haut de la partie, vous prévient quand c'est à vous, même application fermée.</p>
+      <h2>Placer ses gemmes</h2>
+      <p>Pivoter avec le bouton ou la touche R, miroir avec le bouton ou la touche M. Pendant un glissement, un second doigt peut toucher Pivoter ou Miroir. Touchez une gemme posée pour la reprendre. Les gemmes ne doivent pas se toucher par une arête, et chacune doit être touchée par au moins un rayon.</p>
+      <h2>Annoter</h2>
+      <p>Choisissez une couleur et une forme, puis touchez une case. Un second toucher identique l'efface.</p>
+      <h2>Solo</h2>
+      <p>Votre score est le nombre de rayons et de questions : plus il est bas, mieux c'est.</p>
+      <h2>Extensions</h2>
+      <p>Chaque joueur coche celles qu'il veut ; les cases se verrouillent à la validation.</p>
     </div>
     <div id="paneShapes" hidden>
       <p class="muted" style="margin:10px 0 0">Les pièces de la boîte. Elles se posent droites, sommets sur les points de la grille, et se pivotent librement.</p>
@@ -189,7 +237,7 @@ button.main{background:var(--accent);color:var(--onaccent);border-color:var(--ac
   <div class="card">
     <h2>Votre pseudo</h2>
     <input id="pseudo" maxlength="16" placeholder="Votre pseudo" autocomplete="nickname">
-    <p id="pseudoMsg" class="muted" style="margin:6px 0 0">Obligatoire pour les parties en ligne, facultatif pour le direct et le solo.</p>
+    <p id="pseudoMsg" class="muted" style="margin:6px 0 0">Obligatoire en ligne, facultatif sinon.</p>
   </div>
   <div class="card" id="gamesCard" hidden>
     <h2>Vos parties en ligne</h2>
@@ -199,16 +247,19 @@ button.main{background:var(--accent);color:var(--onaccent);border-color:var(--ac
     <p id="installTxt" class="muted"></p>
     <button id="btnInstall" hidden>Installer l'application</button>
   </div>
+  <div class="tabs" id="lobbyTabs" role="tablist">
+    <button data-tab="online" role="tab">En ligne</button><button data-tab="direct" role="tab">En direct</button><button data-tab="solo" role="tab">Solo</button>
+  </div>
   <div class="card" id="boxLobby">
     <h2>Partie en ligne</h2>
-    <p class="muted" style="margin:0 0 6px">Créez une partie et donnez le code une seule fois à l'autre joueur. Ensuite chacun joue quand il veut : vos coups attendent dans une boîte aux lettres chiffrée, il suffit de rouvrir le jeu pour reprendre.</p>
+    <p class="muted" style="margin:0 0 6px">Chacun joue quand il veut. Le code se donne une seule fois.</p>
     <div class="row"><button class="main" id="btnBoxHost">Créer une partie en ligne</button></div>
     <div class="row"><input id="boxCodeIn" class="grow" placeholder="Code de l'autre" maxlength="20" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false"><button id="btnBoxJoin">Rejoindre</button></div>
     <p id="boxLobbyMsg" class="muted"></p>
   </div>
   <div class="card" id="direct">
     <h2>Partie en direct</h2>
-    <p class="muted">Les deux joueurs sont connectés en même temps.</p>
+    <p class="muted">Les deux joueurs connectés en même temps.</p>
     <div class="row"><button id="btnHost">Créer un code court</button></div>
     <div class="row"><input id="codeIn" class="grow" placeholder="Code à 4 caractères" maxlength="4" autocapitalize="characters" autocomplete="off"><button id="btnJoin">Rejoindre</button></div>
     <p id="lobbyMsg" class="muted"></p>
@@ -227,7 +278,7 @@ button.main{background:var(--accent);color:var(--onaccent);border-color:var(--ac
   </div>
   <div class="card" id="soloBox">
     <h2>Jouer seul</h2>
-    <p class="muted" style="margin:0 0 8px">L'ordinateur cache une mine et vous la cherchez avec les rayons et les questions. Votre score est le nombre d'actions utilisées (rayons et questions) : plus il est bas, mieux c'est.</p>
+    <p class="muted" style="margin:0 0 8px">Trouvez la mine cachée en un minimum d'actions.</p>
     <div class="row"><button id="btnDaily">Énigme du jour</button></div>
     <p id="dailyInfo" class="muted" style="margin:4px 0 12px"></p>
     <label class="opt"><input type="checkbox" id="soloD"> <b>Diamant</b></label>
@@ -269,10 +320,10 @@ button.main{background:var(--accent);color:var(--onaccent);border-color:var(--ac
 </section>
 
 <section id="game">
-  <div class="card"><strong id="status"></strong><span id="sub" class="muted"></span><div id="counter" class="muted" style="font-size:13px;margin-top:4px"></div><button id="btnLink" class="linkbtn" hidden>Connexion en panne ? Se reconnecter</button><div class="row" id="pushRow" style="margin:8px 0 0" hidden><button id="btnPushGame"></button></div></div>
+  <div class="card" id="statusCard"><button id="btnPushGame" hidden></button><strong id="status"></strong><span id="sub" class="muted"></span><div id="counter" class="muted" style="font-size:13px;margin-top:4px"></div><button id="btnLink" class="linkbtn" hidden>Connexion en panne ? Se reconnecter</button></div>
   <details class="card" id="boxCard" hidden>
     <summary><strong>Partie en ligne</strong> <span id="boxSum" class="muted"></span></summary>
-    <p id="boxCodeLab" class="muted" style="margin:8px 0 2px">Code de la partie (à donner une seule fois à l'adversaire) :</p>
+    <p id="boxCodeLab" class="muted" style="margin:8px 0 2px">Code de la partie :</p>
     <p id="boxCodeP" style="margin:2px 0 6px"><span id="boxCode"></span></p>
     <div class="row" id="boxBtns"><button id="btnBoxCopy">Copier le code</button><button id="btnBoxLink">Copier le lien d'invitation</button><button id="btnBoxShare" hidden>Envoyer l'invitation</button><button id="btnBoxSync">Actualiser</button></div>
     <p id="boxStat" class="muted" style="margin:4px 0 0"></p>
@@ -299,17 +350,15 @@ button.main{background:var(--accent);color:var(--onaccent);border-color:var(--ac
   </div>
   <div class="card" id="rulesCard" hidden>
     <h2>Règles de la partie</h2>
-    <p class="muted" style="margin:0 0 8px">Une extension n'est retenue que si vous la cochez tous les deux. Les cases se verrouillent quand vous validez.</p>
-    <label class="opt"><input type="checkbox" id="extD"> <b>Diamant</b> <span class="muted">(gemme transparente : dévie le rayon sans changer sa couleur)</span></label>
-    <p class="muted" style="margin:0 0 8px 26px"><span class="oppWho">Adversaire</span> : <span id="oppD">non</span></p>
-    <label class="opt"><input type="checkbox" id="extK"> <b>Corps noir</b> <span class="muted">(absorbe totalement le rayon)</span></label>
-    <p class="muted" style="margin:0 0 8px 26px"><span class="oppWho">Adversaire</span> : <span id="oppK">non</span></p>
+    <p class="muted" style="margin:0 0 8px">Retenue seulement si vous la cochez tous les deux.</p>
+    <label class="opt ext"><input type="checkbox" id="extD"><span class="extTxt"><b>Diamant</b><small class="muted">Transparente : dévie le rayon sans le colorer.</small></span><span class="extOpp muted"><span class="oppWho">Adversaire</span> : <span id="oppD">non</span></span></label>
+    <label class="opt ext"><input type="checkbox" id="extK"><span class="extTxt"><b>Corps noir</b><small class="muted">Absorbe le rayon.</small></span><span class="extOpp muted"><span class="oppWho">Adversaire</span> : <span id="oppK">non</span></span></label>
     <div class="row"><button class="main" id="btnRules">Valider les règles</button></div>
     <p id="rulesMsg" class="muted" style="margin:4px 0 0"></p>
   </div>
   <div class="card" id="setupCard" hidden>
     <h2 id="setupTitle">Placez vos 5 gemmes</h2>
-    <p class="muted" style="margin:0 0 8px">Choisissez une gemme et pivotez-la (touche R, miroir avec M, ou les boutons), puis cliquez sur la case qui doit recevoir son coin haut gauche, ou glissez-la sur le plateau. Cliquez sur une gemme posée pour la reprendre. Sur téléphone, pendant le glissement, un second doigt peut appuyer sur Pivoter ou Miroir. Les gemmes ne doivent pas se toucher par une arête et chacune doit être touchée par au moins un rayon.</p>
+    <p class="muted" style="margin:0 0 8px">Choisissez une gemme, puis touchez la case de son coin haut gauche, ou glissez-la. Pas de gemmes côte à côte, et chacune doit être touchable par un rayon.</p>
     <div class="row" id="tray"></div>
     <div class="row">
       <button id="btnRot">Pivoter</button><button id="btnMir">Miroir</button>
@@ -320,29 +369,29 @@ button.main{background:var(--accent);color:var(--onaccent);border-color:var(--ac
   </div>
   <div class="layout" id="layoutBox">
     <div class="card">
+      <div id="board" class="note-mode"></div>
       <div id="playTools">
       <div class="row" id="modes">
         <button data-mode="note">Annoter</button>
-        <button data-mode="ray">Envoyer un rayon</button>
-        <button data-mode="ask">Question sur une case</button>
-        <button id="btnGuess">Proposer ma solution</button>
+        <button data-mode="ray" aria-label="Envoyer un rayon">Rayon</button>
+        <button data-mode="ask" aria-label="Question sur une case">Question</button>
+        <button id="btnGuess" aria-label="Proposer ma solution">Solution</button>
       </div>
       <p id="hint" class="muted" style="margin:4px 0 8px"></p>
       <div class="row pal" id="palColors"></div>
       <div class="row pal" id="palShapes"></div>
       </div>
-      <div id="board" class="note-mode"></div>
     </div>
     <div>
       <div class="card"><h2>Journal</h2><ol id="log"></ol></div>
       <div class="card" id="optCard"><h2>Options</h2>
-        <label class="opt"><input type="checkbox" id="sndOn" checked> Son quand c'est à vous (et titre de l'onglet qui clignote)</label>
-        <label class="opt" id="notifLab"><input type="checkbox" id="notifOn"> Notification et vibration du téléphone quand c'est à vous (le jeu doit rester ouvert en arrière-plan)</label>
+        <label class="opt"><input type="checkbox" id="sndOn" checked> Son quand c'est à vous</label>
+        <label class="opt" id="notifLab"><input type="checkbox" id="notifOn"> Notification et vibration quand le jeu est en arrière-plan</label>
         <p id="notifHint" class="muted" style="margin:0 0 6px;font-size:13px"></p>
         <label class="opt"><input type="checkbox" id="chkOn"> Vérifier mon hypothèse</label>
-        <p class="muted" style="margin:4px 0 0;font-size:13px">Rejoue vos rayons sur votre grille, les cases non annotées comptant comme vides. Une aide à la déduction : décochez-la pour jouer sans.</p>
+        <p class="muted" style="margin:4px 0 0;font-size:13px">Aide : rejoue vos rayons sur votre grille (case non annotée = vide).</p>
         <div id="chkOut"></div>
-        <p class="muted" style="margin:10px 0 4px;font-size:13px">Sauvegarde de cette partie (pour la reprendre sur un autre appareil). Le fichier contient votre mine : ne l'envoyez pas à votre adversaire.</p>
+        <p class="muted" style="margin:10px 0 4px;font-size:13px">Sauvegarde de cette partie. Elle contient votre mine : ne l'envoyez pas à l'adversaire.</p>
         <div class="row"><button id="btnExportGame">Exporter la sauvegarde</button><button id="btnExportGameCopy">Copier le texte</button></div>
       </div>
       <div class="card" id="mineCard"><h2>Ma mine</h2><button id="btnMine">Afficher</button><div id="mine" hidden></div></div>
@@ -1181,6 +1230,20 @@ function markReady(){
   post({t:'ready'}); maybeStart(); render(); commit();
 }
 
+// Journal : la couleur annoncée est précédée de sa pastille (le nom reste écrit), le dernier coup est mis en avant.
+let logColors=null;
+function logItem(t,i){
+  if(!logColors){
+    logColors=new Map(Object.values(MIX).map(([n,c])=>[n,c]));
+    for(const [k,n] of Object.entries(GEMNAME)) logColors.set(n,COLCSS[k]);
+    logColors.set('absorbé','#000');
+  }
+  let txt=t.replace(/[&<>]/g,'');
+  const m=/^(.*?(?:, | : ))([^,:]+)$/.exec(txt);
+  if(m&&logColors.has(m[2])) txt=`${m[1]}<span class="sw" style="background:${logColors.get(m[2])}"></span><b>${m[2]}</b>`;
+  const cls=[i===0?'last':'',/^(Rayon|Case|Solution|Abandon)/.test(t)?'':'opp'].join(' ').trim();
+  return `<li${cls?` class="${cls}"`:''}>${txt}</li>`;
+}
 function renderView(){
   if(!G.notes) return;
   const st=$('status'), sub=$('sub');
@@ -1218,15 +1281,13 @@ function renderView(){
     const m=b.dataset.mode; b.classList.toggle('on',G.mode===m); b.disabled=m!=='note'&&!myTurn();
   });
   $('btnGuess').disabled=!myTurn();
-  $('hint').textContent={note:'Choisissez une couleur et une forme, puis cliquez sur une case pour la marquer. Un second clic identique l\'efface.',
-    ray:'Cliquez sur un repère (numéro ou lettre) autour de la grille pour y envoyer le rayon.',
-    ask:'Cliquez sur la case dont vous voulez connaître la couleur.'}[G.mode];
+  $('hint').textContent={note:'Touchez une case pour la marquer.',ray:'Touchez un repère autour de la grille.',ask:'Touchez la case à connaître.'}[G.mode];
 
   G.chk=computeCheck();
   const bd=$('board'); bd.className=G.mode+'-mode';
   bd.innerHTML=boardSVG((r,c)=>G.notes[r][c],badges(),true,null,G.solo?'host':other(role));
 
-  $('log').innerHTML=G.log.map(t=>`<li>${t.replace(/[&<>]/g,'')}</li>`).join('');
+  $('log').innerHTML=G.log.map(logItem).join('');
   $('mine').hidden=!G.showMine; $('btnMine').textContent=G.showMine?'Masquer':'Afficher';
   if(G.showMine&&G.layout) $('mine').innerHTML=boardSVG((r,c)=>G.layout[r][c],null,false,null,role);
   if(G.oppLayout){
@@ -1395,6 +1456,16 @@ $('rpTabOpp').onclick=()=>{ rpStop(); RP.tab='opp'; RP.i=0; renderReplay(); };
 $('rpTabMine').onclick=()=>{ rpStop(); RP.tab='mine'; RP.i=0; renderReplay(); };
 
 // Affichage complet : vue du jeu, bandeau de reconnexion, puis sauvegarde automatique.
+// Bandeau : « à vous », « en attente » ou « terminé », par la couleur et par une icône.
+function turnBanner(off){
+  const gone=G.box&&G.box.gone;
+  const state=(off||gone||G.lost||!G.notes)?'':G.solo?(G.over?'over':''):G.phase==='rules'?(G.rulesOk?'wait':'mine'):G.phase==='setup'?(G.ready?'wait':'mine'):G.over?'over':myTurn()?'mine':'wait';
+  $('statusCard').dataset.state=state;
+  // La carte « Partie en ligne » passe sous le plateau une fois la partie lancée (avant, le code doit rester visible).
+  const card=$('boxCard'), below=G.phase==='play';
+  if(below&&card.previousElementSibling!==$('layoutBox')) $('layoutBox').after(card);
+  else if(!below&&card.previousElementSibling!==$('statusCard')) $('statusCard').after(card);
+}
 function render(){
   pushRender();
   renderView();
@@ -1404,6 +1475,7 @@ function render(){
   $('btnHome').hidden=$('game').style.display!=='block';
   if(G.phase!=='setup') $('board').style.touchAction='';
   boxRender();
+  turnBanner(off);
   if(off){
     $('reconHost').hidden=role!=='host'; $('reconGuest').hidden=role!=='guest';
     if(!G.over) $('status').textContent='Connexion coupée';
@@ -1669,6 +1741,7 @@ function buildPalette(){
   if(G.ext.diamond) cols.push(['T','Transparent']);
   if(G.ext.black) cols.push(['K','Noir']);
   cols.push(['x','Vide'],['','Effacer']);
+  pc.classList.toggle('many',cols.length>6);
   pc.innerHTML=cols.map(([k,n])=>`<button data-col="${k}"><span class="sw" style="background:${COLCSS[k]||'transparent'}"></span>${n}</button>`).join('');
   ps.innerHTML=SHAPES.map(([k,g])=>`<button data-shape="${k}">${g}</button>`).join('');
   const sync=()=>{
@@ -1860,14 +1933,14 @@ function buildShapes(){
     `<tr><td>${miniSVG(BASE[bi].cells,col,22)}</td><td><strong>${n}</strong><br><span class="muted">${d}</span></td></tr>`).join('');
   $('helpShapes').innerHTML='<table class="ctab stab">'+tbl('Boîte de base (5 gemmes)',rows)+tbl('Extensions (en option)',ext)+'</table>';
 }
-function helpTab(which){
-  const c=which==='colors';
-  $('paneColors').hidden=!c; $('paneShapes').hidden=c;
-  $('tabColors').classList.toggle('on',c); $('tabShapes').classList.toggle('on',!c);
-  $('tabColors').setAttribute('aria-selected',c); $('tabShapes').setAttribute('aria-selected',!c);
+function helpTab(t){
+  for(const [id,pane,k] of [['tabColors','paneColors','colors'],['tabShapes','paneShapes','shapes'],['tabPlay','panePlay','play']]){
+    $(pane).hidden=k!==t; $(id).classList.toggle('on',k===t); $(id).setAttribute('aria-selected',k===t);
+  }
 }
 $('tabColors').onclick=()=>helpTab('colors');
 $('tabShapes').onclick=()=>helpTab('shapes');
+$('tabPlay').onclick=()=>helpTab('play');
 let helpFocus=null;
 function openHelp(){ helpFocus=document.activeElement; $('helpOv').classList.add('open'); $('helpClose').focus(); }
 function closeHelp(){ $('helpOv').classList.remove('open'); if(helpFocus&&helpFocus.focus) helpFocus.focus(); }
@@ -2159,7 +2232,7 @@ function boxRender(){
   else {
     sum=pend?'· envoi en cours…':'· connectée';
     const t=BX.lastOk?new Date(BX.lastOk).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit',second:'2-digit'}):'';
-    stat=t?`Dernière vérification à ${t}. Le jeu relit la boîte toutes les 2 secondes tant qu'il est ouvert${notifOn()?' (toutes les 15 secondes en arrière-plan)':''}.`:'';
+    stat=t?`Dernière vérification à ${t}. `:'';
   }
   if(BX&&BX.bad) stat=BX.bad;
   else if(role==='host'&&G.lastRecv===0&&!err) stat="En attente de "+oppLow()+" : donnez-lui le code ci-dessus. "+stat;
@@ -2308,10 +2381,20 @@ $('btnBoxLink').onclick=async()=>{
   if(!G.box) return;
   try{ await navigator.clipboard.writeText(inviteUrl()); showToast('Lien copié.'); }catch(e){ showToast('Copie impossible : envoyez le code.'); }
 };
+const TAB_KEY='orapamine-tab', TABS={online:'boxLobby',direct:'direct',solo:'soloBox'};
+function showTab(t,keep){
+  if(!TABS[t]) t='online';
+  for(const [k,id] of Object.entries(TABS)) $(id).classList.toggle('tab-off',k!==t);
+  document.querySelectorAll('#lobbyTabs button').forEach(b=>{ const on=b.dataset.tab===t; b.classList.toggle('on',on); b.setAttribute('aria-selected',on); });
+  if(keep){ try{ localStorage.setItem(TAB_KEY,t); }catch(e){} }
+}
+$('lobbyTabs').onclick=e=>{ const b=e.target.closest('button'); if(b) showTab(b.dataset.tab,true); };
+{ let t=''; try{ t=localStorage.getItem(TAB_KEY)||''; }catch(e){} showTab(t); }
 function readInvite(){
   const m=/^#code=([A-Za-z0-9-]{12,20})$/.exec(location.hash); if(!m) return;
   history.replaceState(null,'',location.pathname+location.search);
   if($('lobby').style.display==='none') return;
+  showTab('online');
   $('boxCodeIn').value=m[1];
   const known=Object.values(loadGames()).some(r=>r.G.box.code===m[1].toUpperCase().replace(/-/g,''));
   boxLobbyMsg(known?'Cette partie est déjà dans « Vos parties en ligne ».':'Code reçu par le lien : vérifiez votre pseudo, puis touchez « Rejoindre ».');
@@ -2391,9 +2474,10 @@ async function pushSync(){
 }
 const pushIsOn=()=>pushPref()&&!!G.myPush;
 function pushRender(){
-  const row=$('pushRow'); if(!row) return;
-  row.hidden=!(PUSH_URL&&G.box&&!G.box.gone&&!G.solo&&!G.lost);
-  $('btnPushGame').textContent=pushIsOn()?'Ne plus me prévenir':'Me prévenir quand c\'est à moi';
+  const b=$('btnPushGame'); if(!b) return;
+  b.hidden=!(PUSH_URL&&G.box&&!G.box.gone&&!G.solo&&!G.lost);
+  const on=pushIsOn(), label=on?'Ne plus me prévenir':'Me prévenir quand c\'est à moi';
+  b.textContent=on?'🔔':'🔕'; b.title=label; b.setAttribute('aria-label',label); b.setAttribute('aria-pressed',on);
 }
 $('btnPushGame').onclick=async()=>{
   if(pushIsOn()){
