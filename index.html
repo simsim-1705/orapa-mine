@@ -196,6 +196,8 @@ ol#log .sw{margin:0 4px}
 #lobby .heroBtn{width:100%;border:0;border-radius:14px;padding:13px;font-weight:700;background:#fff;color:#0b1830}
 #lobby .heroBtn.ghost{background:transparent;color:#fff;border:1px solid #7493c0;margin-top:0}
 #lobby #btnDailyShare{margin-top:8px;background:#fff;color:#0b1830}
+#lobby #btnDailyShare:disabled{background:transparent;color:#8a9bbd;border:1px solid #3b4d72;opacity:1;cursor:default}
+#lobby #pseudo:disabled{opacity:.45}
 #lobby .heroBtn[hidden]{display:none}
 /* Navigation et identité */
 body[data-page=home] #lobby [data-page]:not([data-page=home]),body[data-page=play] #lobby [data-page]:not([data-page=play]),
@@ -297,7 +299,7 @@ button{border-radius:12px}
     <p id="dailyInfo" class="heroText"></p>
     <div class="days" id="dailyDays"></div>
     <button id="btnDaily" class="heroBtn"></button>
-    <button id="btnDailyShare" class="heroBtn ghost" hidden>Copier pour Slack</button>
+    <button id="btnDailyShare" class="heroBtn ghost" disabled>Copier pour Slack</button>
     <p id="dailyFoot" class="heroText foot"></p>
   </div>
   <div data-page="home" class="card" id="resumeCard" hidden>
@@ -1569,7 +1571,8 @@ function renderDaily(){
   $('dailyDays').innerHTML=days;
   $('btnDaily').textContent=r?'Rejouer (le score ne change pas)':"Jouer l'énigme";
   $('btnDaily').classList.toggle('ghost',!!r);
-  $('btnDailyShare').hidden=!r;
+  $('btnDailyShare').disabled=!r;
+  $('btnDailyShare').title=r?'':'Disponible une fois l\'énigme jouée';
   const now=new Date(), next=new Date(now.getFullYear(),now.getMonth(),now.getDate()+1), m=Math.ceil((next-now)/60000);
   $('dailyFoot').textContent=`Nouvelle mine dans ${Math.floor(m/60)} h ${pad2(m%60)}`+(best?` · record ${pl(best,'jour')}`:'');
 }
@@ -1759,6 +1762,7 @@ function getPseudo(){ try{ return cleanName($('pseudo').value); }catch(e){ retur
 function needPseudo(){
   if(getPseudo()) return true;
   showPage('play');
+  showTab('online');   // le champ est grisé sur l'onglet Solo
   showToast('Choisissez un pseudo avant de jouer en ligne.');
   $('pseudo').scrollIntoView({block:'center'}); $('pseudo').focus();
   return false;
@@ -2633,6 +2637,14 @@ function showTab(t,keep){
   for(const [k,id] of Object.entries(TABS)) $(id).classList.toggle('tab-off',k!==t);
   document.querySelectorAll('#lobbyTabs button').forEach(b=>{ const on=b.dataset.tab===t; b.classList.toggle('on',on); b.setAttribute('aria-selected',on); });
   if(keep){ try{ localStorage.setItem(TAB_KEY,t); }catch(e){} }
+  pseudoMode(t);
+}
+// Le pseudo est demandé en ligne, facultatif en direct et sans usage en solo.
+function pseudoMode(t){
+  const p=$('pseudo');
+  p.disabled=t==='solo';
+  p.placeholder=t==='online'?'Votre pseudo':t==='direct'?'Votre pseudo (optionnel)':'Pas de pseudo en solo';
+  $('pseudoMsg').textContent=t==='online'?'Obligatoire en ligne.':t==='direct'?'Optionnel en direct.':'Inutile en solo.';
 }
 $('lobbyTabs').onclick=e=>{ const b=e.target.closest('button'); if(b) showTab(b.dataset.tab,true); };
 { let t=''; try{ t=localStorage.getItem(TAB_KEY)||''; }catch(e){} showTab(t); }
