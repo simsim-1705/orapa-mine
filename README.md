@@ -169,3 +169,7 @@ Les sauvegardes portent un numéro de version (`save-1`). Si un changement casse
 ## Notifications et présence
 
 Aucune notification n'est envoyée à un joueur qui a la partie à l'écran (signal toutes les 10 secondes, périmé après 25 secondes, rangé sous la clé 000000 de son journal).
+
+## Couleurs
+Réglages > Personnalisation : « Comme le menu » (au départ), « Par défaut » (l'aspect habituel) ou une des sept couleurs (rouge, orange, jaune, vert, bleu, violet, rose), avec une teinte claire et une teinte foncée selon le thème. Le choix reste sur ce téléphone.
+La couleur change le fond et votre mine (et la mine en solo). Pendant une partie à deux, celle de l'adversaire reste bleue ou rouge, la plus contrastée avec la vôtre.

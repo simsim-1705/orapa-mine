@@ -407,6 +407,7 @@ button{border-radius:12px}
     <h2>Apparence</h2>
     <div class="setRow"><span>Thème</span><button id="btnTheme" aria-label="Thème : auto" title="Thème : auto"></button></div>
   </div>
+  <div class="card" data-page="set"><h2>Personnalisation</h2><p class="muted">Couleur du fond et de votre mine, sur ce téléphone. La mine de l'adversaire reste bleue ou rouge.</p><div id="colorPick"></div></div>
   <div class="card" data-page="set" id="alertCard">
     <h2>Notifications et sons</h2>
     <label class="opt" id="pushSetRow"><input type="checkbox" id="pushOn"> Me prévenir quand c'est à moi, même application fermée</label>
@@ -979,7 +980,7 @@ function miniSVG(cells,col,z,bare){
 }
 function boardSVG(getCell,badges,interactive,overlay,owner){
   const W=COLS*CS+2*M, H=ROWS*CS+2*M;
-  let s=`<svg class="bo-${owner==='guest'?'guest':'host'}" viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">`;
+  let s=`<svg class="${boardClass(owner)}" viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">`;
   s+=`<rect class="bo-frame" width="${W}" height="${H}" rx="12"/>`;
   s+=`<rect class="bo-in" x="${M}" y="${M}" width="${COLS*CS}" height="${ROWS*CS}"/>`;
   for(let i=1;i<COLS;i++) s+=`<line class="bo-ln" x1="${M+i*CS}" y1="${M}" x2="${M+i*CS}" y2="${M+ROWS*CS}"/>`;
@@ -1014,6 +1015,58 @@ function boardSVG(getCell,badges,interactive,overlay,owner){
 }
 
 // ---------- État ----------
+// ---------- Couleurs : fond de page et un élément de jeu (dés, mine, dos des cartes) ----------
+// Réglage général : menu-color. Réglage d'un jeu : <préfixe>color (absent = comme le menu, 'def' = par défaut).
+const COLORS=[
+  {id:'rouge', name:'Rouge', light:'#fbd5d5',dark:'#32111a',die:['#c62828','#fff'],   back:['#a8323c','#8d252e','#e0707a'],mine:['#4a1520','#2a0c13','#5a2430','#b0566a']},
+  {id:'orange',name:'Orange',light:'#fde0c2',dark:'#33190a',die:['#f57c00','#2a1200'],back:['#c96a14','#ac590d','#f0a050'],mine:['#4a2a10','#2b1708','#5c3a1c','#b87a44']},
+  {id:'jaune', name:'Jaune', light:'#fbeeac',dark:'#2b2506',die:['#f5c518','#2b2200'],back:['#c9a314','#ab8a0c','#f0d255'],mine:['#423a0c','#262105','#544b17','#a8973c']},
+  {id:'vert',  name:'Vert',  light:'#cdeed5',dark:'#0a2b1a',die:['#1b7f3f','#fff'],   back:['#23794a','#1b643c','#52b880'],mine:['#123a24','#0a2214','#1d4d31','#4c9a6d']},
+  {id:'bleu',  name:'Bleu',  light:'#c9defc',dark:'#0a2559',die:['#1f5fd0','#fff'],   back:['#2460c4','#1b4fa6','#6a9cf0'],mine:['#123a78','#082558','#1c4a94','#5b8be0']},
+  {id:'violet',name:'Violet',light:'#e3d4fb',dark:'#25124a',die:['#6d3cc4','#fff'],   back:['#6b41b5','#58329a','#a686e6'],mine:['#2d1a52','#180d30','#3d2869','#8266c0']},
+  {id:'rose',  name:'Rose',  light:'#fbd3e8',dark:'#3a0d2b',die:['#f06aa8','#35061f'],back:['#c4447f','#a7346a','#ee85b7'],mine:['#4d1438','#2d0b21','#62204a','#c0609a']},
+];
+const colorGet=k=>{ try{ return localStorage.getItem(k); }catch(e){ return null; } };
+const colorSet=(k,v)=>{ try{ if(v===null) localStorage.removeItem(k); else localStorage.setItem(k,v); }catch(e){} };
+const colorOf=prefix=>{ let v=colorGet(prefix+'color'); if(v===null) v=colorGet('menu-color'); return COLORS.find(c=>c.id===v)||null; };
+const colorDark=()=>{ const t=document.documentElement.getAttribute('data-theme'); return t==='dark'||(t!=='light'&&!matchMedia('(prefers-color-scheme: light)').matches); };
+// bgOk=false : le fond est laissé tel quel (apparences Carnet et Tapis du Yams).
+function paintColors(prefix,bgOk){
+  const c=colorOf(prefix), s=document.documentElement.style, bg=c&&bgOk!==false?(colorDark()?c.dark:c.light):'';
+  const set=(k,v)=>{ if(v) s.setProperty(k,v); else s.removeProperty(k); };
+  set('--bg',bg);
+  set('--die',c?c.die[0]:''); set('--pip',c?c.die[1]:'');
+  set('--back1',c?c.back[0]:''); set('--back2',c?c.back[1]:''); set('--backb',c?c.back[2]:'');
+  const m=document.querySelector('meta[name=theme-color]'); if(m&&bg) m.setAttribute('content',bg);
+}
+function colorStyles(){
+  if(document.getElementById('colorCss')) return;
+  const st=document.createElement('style'); st.id='colorCss';
+  st.textContent='.swatches{display:flex;flex-wrap:wrap;gap:8px}.swatches button{display:inline-flex;align-items:center;gap:6px;font-size:14px}.swatches i{width:16px;height:16px;border-radius:50%;border:1px solid var(--line);flex:none}.swatches button[aria-pressed=true]{outline:2px solid var(--text);outline-offset:1px;font-weight:700}'+
+    COLORS.map(c=>`svg.bo-mine-${c.id}{--bf:${c.mine[0]};--bi:${c.mine[1]};--bl:${c.mine[2]};--bs:${c.mine[3]}}`).join('');
+  document.head.appendChild(st);
+}
+function colorPicker(box,prefix,onChange){
+  colorStyles();
+  const general=prefix==='menu-', cur=colorGet(prefix+'color'), now=cur===null?(general?'def':''):cur;
+  const menu=COLORS.find(c=>c.id===colorGet('menu-color')), plain='linear-gradient(135deg,#e2e8f0 50%,#1e293b 50%)';
+  const opts=[...(general?[]:[['','Comme le menu',menu?menu.die[0]:plain]]),['def','Par défaut',plain],...COLORS.map(c=>[c.id,c.name,c.die[0]])];
+  box.className='swatches'; box.setAttribute('role','group'); box.setAttribute('aria-label','Couleur'); box.textContent='';
+  for(const [id,name,dot] of opts){
+    const b=document.createElement('button'), i=document.createElement('i'), on=id===now;
+    b.type='button'; b.dataset.color=id; b.setAttribute('aria-pressed',on); i.style.background=dot;
+    b.append(i,document.createTextNode((on?'✓ ':'')+name));
+    b.onclick=()=>{ colorSet(prefix+'color',id===''?null:id); colorPicker(box,prefix,onChange); onChange(); };
+    box.appendChild(b);
+  }
+}
+// Ma mine prend ma couleur ; celle de l'autre reste bleue ou rouge, la plus contrastée des deux.
+function boardClass(owner){
+  const c=colorOf('orapamine-'), std='bo-'+(owner==='guest'?'guest':'host');
+  if(!c) return std;
+  if(G.solo||!role||!owner||owner===role) return 'bo-mine-'+c.id;
+  return ['bleu','violet','vert'].includes(c.id)?'bo-guest':'bo-host';
+}
 const $=id=>document.getElementById(id);
 let peer=null, conn=null, role=null;
 const other=r=>r==='host'?'guest':'host';
@@ -2470,8 +2523,12 @@ function applyTheme(){
 function setThemeColor(){
   const dark=themeMode==='dark'||(themeMode==='auto'&&!(window.matchMedia&&matchMedia('(prefers-color-scheme: light)').matches));
   $('themeColor').setAttribute('content',dark?'#0f172a':'#eef2f7');
+  paintColors('orapamine-');
 }
 try{ matchMedia('(prefers-color-scheme: light)').addEventListener('change',setThemeColor); }catch(e){}
+function colorChanged(){ applyTheme(); if(role&&G.notes) render(); }
+colorPicker($('colorPick'),'orapamine-',colorChanged);
+addEventListener('pageshow',e=>{ if(e.persisted){ colorChanged(); colorPicker($('colorPick'),'orapamine-',colorChanged); } });
 $('btnTheme').onclick=()=>{
   themeMode=THEMES[(THEMES.findIndex(x=>x[0]===themeMode)+1)%3][0];
   try{ if(themeMode==='auto') localStorage.removeItem(THEME_KEY); else localStorage.setItem(THEME_KEY,themeMode); }catch(e){}
@@ -3140,7 +3197,7 @@ function tutoRender(){
   $('tutoNext').hidden=!step.next; $('tutoNext').textContent=step.next||'';
   const badge={}; const ray=tutoRay===null?null:tracePath(grid,TUTO.rays[tutoRay]);
   if(ray){ const b={letter:lbl(TUTO.rays[tutoRay]),key:ray.key,abs:false}; badge[TUTO.rays[tutoRay]]=b; badge[ray.exit]=b; }
-  let svg=boardSVG((r,c)=>{ const v=grid[r][c]; return v&&shown.has(v.g)?v:null; },badge,true,null,'host');
+  let svg=boardSVG((r,c)=>{ const v=grid[r][c]; return v&&shown.has(v.g)?v:null; },badge,true,null,null);
   let over='<g pointer-events="none" fill="none" stroke-linecap="round">';
   if(ray) over+=raySegments(ray,0);
   if(step.tap==='cell'){ const [r,c]=TUTO.cell; over+=`<rect class="tutoHit" x="${M+c*CS+2}" y="${M+r*CS+2}" width="${CS-4}" height="${CS-4}" rx="6" fill="none" stroke="#fbbf24" stroke-width="4"/>`; }
