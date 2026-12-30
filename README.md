@@ -84,6 +84,8 @@ Chacun place ses gemmes à la main, par glisser-déposer ou en touchant la pièc
 
 ## Plusieurs parties en ligne
 
+Reprendre, créer ou rejoindre une partie en ligne n'écrase pas la partie en direct ou solo en cours : elle reste proposée à l'accueil.
+
 La liste de l'accueil est mise à jour toutes les 15 secondes tant qu'il est affiché. La lecture ne consomme pas les coups en attente. Les notifications et le son ne concernent que la partie ouverte. L'export porte sur la dernière partie ouverte. Le direct et le solo gardent une seule sauvegarde.
 
 ## Énigme du jour

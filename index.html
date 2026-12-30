@@ -1982,6 +1982,7 @@ function save(){
   try{
     const d={}; PERSIST.forEach(k=>{d[k]=G[k];});
     const rec={version:VERSION,t:Date.now(),role,gid:G.gid,G:d};
+    if(G.box) stashDirect(); else localStorage.removeItem(DIRECT_KEY);
     localStorage.setItem(SAVE_KEY,JSON.stringify(rec));
     if(G.box) putGame(rec);
   }catch(e){}
@@ -1991,12 +1992,20 @@ function loadSave(){
 }
 function dropSave(){ try{localStorage.removeItem(SAVE_KEY);}catch(e){} }
 let newConfirmed=false;
+// La partie en direct ou solo est mise de côté avant qu'une partie en ligne n'occupe SAVE_KEY.
+const DIRECT_KEY='orapamine-direct'+(SLOT?'-'+SLOT:'');
+function stashDirect(){ const c=loadSave(); if(c&&!c.G.box){ try{ localStorage.setItem(DIRECT_KEY,JSON.stringify(c)); }catch(e){} } }
+function loadDirect(){
+  const c=loadSave(); if(c&&!c.G.box) return c;
+  try{ const s=JSON.parse(localStorage.getItem(DIRECT_KEY)); return s&&s.G&&s.role?s:null; }catch(e){ return null; }
+}
+function dropDirect(){ const c=loadSave(); if(c&&!c.G.box) dropSave(); try{localStorage.removeItem(DIRECT_KEY);}catch(e){} }
 // Avant de démarrer une nouvelle partie : on ne remplace pas une partie en cours sans le dire.
-async function okToStartNew(){
-  if(newConfirmed) return true;
+async function okToStartNew(enLigne){
+  if(enLigne||newConfirmed){ if(enLigne) showPage('play'); return true; }
   showPage('play');
-  const s=loadSave();
-  if(!s||s.G.over||s.G.box) return true;   // une partie en ligne reste dans la liste
+  const s=loadDirect();
+  if(!s||s.G.over) return true;   // les parties en ligne restent dans la liste
   newConfirmed=await askConfirm('Une partie sauvegardée est en cours. Commencer une nouvelle partie la remplacera. Continuer ?','Remplacer');
   return newConfirmed;
 }
@@ -2012,7 +2021,7 @@ function restore(s){
   if(G.box){ if(!G.box.gone){ announceName(); boxStart(G.box.code); } }
 }
 function showResume(){
-  const s=loadSave(), el=$('resumeCard');
+  const s=loadDirect(), el=$('resumeCard');
   renderGames();
   if(!s||s.G.box){ el.hidden=true; return; }
   el.hidden=false;
@@ -2103,7 +2112,7 @@ function renderGames(){
     info.append(title,badge,when);
     const go=document.createElement('button'); go.className='main'; go.textContent='Reprendre';
     go.disabled=rec.version!==VERSION;
-    go.onclick=()=>{ if(!needPseudo()) return; const r=loadGames()[rec.gid]; if(!r) return; try{ localStorage.setItem(SAVE_KEY,JSON.stringify(r)); }catch(e){} restore(r); };
+    go.onclick=()=>{ if(!needPseudo()) return; const r=loadGames()[rec.gid]; if(!r) return; stashDirect(); try{ localStorage.setItem(SAVE_KEY,JSON.stringify(r)); }catch(e){} restore(r); };
     const del=document.createElement('button'); del.textContent='Supprimer'; del.onclick=()=>removeGame(rec);
     row.append(info,go,del); list.appendChild(row);
   }
@@ -2134,14 +2143,14 @@ async function refreshGames(){
 }
 setInterval(()=>{ if(!document.hidden) refreshGames(); },15000);
 document.addEventListener('visibilitychange',()=>{ if(!document.hidden) refreshGames(); });
-$('btnResume').onclick=()=>{ const s=loadSave(); if(s&&s.version===VERSION) restore(s); };
-$('btnDropSave').onclick=async()=>{ if(await askConfirm('Supprimer la partie sauvegardée ?','Supprimer')){ dropSave(); newConfirmed=false; showResume(); } };
+$('btnResume').onclick=()=>{ const s=loadDirect(); if(s&&s.version===VERSION){ try{ localStorage.setItem(SAVE_KEY,JSON.stringify(s)); }catch(e){} restore(s); } };
+$('btnDropSave').onclick=async()=>{ if(await askConfirm('Supprimer la partie sauvegardée ?','Supprimer')){ dropDirect(); newConfirmed=false; showResume(); } };
 $('btnLink').onclick=forceReconnect;
 
 // ---------- Export et import de la sauvegarde ----------
 function backupMsg(t){ $('backupMsg').textContent=t; $('backupCard').open=true; }
 function exportPayload(){
-  const s=loadSave(); if(!s) return null;
+  const s=loadSave()||loadDirect(); if(!s) return null;
   return JSON.stringify({app:'orapamine',format:1,exported:new Date().toISOString(),save:s,daily:loadStats().daily});
 }
 async function doExport(say,payload){
@@ -2168,8 +2177,8 @@ async function doExportCopy(say,fallback){
 }
 $('btnExport').onclick=()=>doExport(backupMsg);
 function allPayload(){
-  const all=Object.values(loadGames()), last=loadSave();
-  if(last&&!last.G.box) all.push(last);   // direct ou solo en cours
+  const all=Object.values(loadGames()), last=loadDirect();
+  if(last) all.push(last);   // direct ou solo en cours
   const daily=loadStats().daily;
   return all.length||Object.keys(daily).length?JSON.stringify({app:'orapamine',all,daily}):null;
 }
@@ -2201,7 +2210,7 @@ function importAll(list){
     if(sv.G.box){
       if(all[sv.gid]&&all[sv.gid].t>=sv.t){ kept++; continue; }
       all[sv.gid]=sv; added++;
-    } else if(!loadSave()){ try{ localStorage.setItem(SAVE_KEY,JSON.stringify(sv)); added++; }catch(e){} }
+    } else if(!loadDirect()){ try{ localStorage.setItem(SAVE_KEY,JSON.stringify(sv)); added++; }catch(e){} }
     else kept++;
   }
   if(!storeGames(all)){ backupMsg("Le navigateur refuse d'enregistrer (stockage bloqué)."); return; }
@@ -2218,10 +2227,9 @@ async function importText(txt){
   const g=sv&&sv.G;
   if(!validSave(sv)){ backupMsg("Ce fichier n'est pas une sauvegarde Orapa Mine."); return; }
   if(sv.version!==VERSION){ backupMsg(`Cette sauvegarde vient d'une autre version du jeu (${sv.version||'inconnue'}) et ne peut pas être reprise.`); return; }
-  const same=g.box?loadGames()[sv.gid]:null, last=loadSave();
-  const cur=same||(last&&!last.G.box?last:null);
+  const cur=g.box?loadGames()[sv.gid]:loadDirect();
   if(cur&&!cur.G.over&&!await askConfirm("Une partie sauvegardée est en cours. L'importer la remplacera. Continuer ?",'Remplacer')) return;
-  try{ localStorage.setItem(SAVE_KEY,JSON.stringify(sv)); if(sv.G.box) putGame(sv); }
+  try{ if(sv.G.box) stashDirect(); else localStorage.removeItem(DIRECT_KEY); localStorage.setItem(SAVE_KEY,JSON.stringify(sv)); if(sv.G.box) putGame(sv); }
   catch(e){ backupMsg("Le navigateur refuse d'enregistrer la sauvegarde (stockage bloqué)."); return; }
   newConfirmed=false; showResume();
   backupMsg('Sauvegarde importée. Touchez « Reprendre la partie » en haut de la page.');
@@ -2824,7 +2832,7 @@ async function boxPrecheck(){
 }
 $('btnBoxHost').onclick=async()=>{
   if(!needPseudo()) return;
-  if(!(await okToStartNew())) return;
+  if(!(await okToStartNew(true))) return;
   if(!(await boxPrecheck())) return;
   const b=$('btnBoxHost'); b.disabled=true; boxLobbyMsg('Création de la partie…');
   try{
@@ -2845,7 +2853,7 @@ $('btnBoxJoin').onclick=async()=>{
   if(!needPseudo()) return;
   const code=normCode($('boxCodeIn').value);
   if(!code){ boxLobbyMsg(`Entrez le code complet : ${CODE_LEN} caractères (lettres et chiffres, sans O, I, L, 0 ni 1).`); return; }
-  if(!(await okToStartNew())) return;
+  if(!(await okToStartNew(true))) return;
   if(!(await boxPrecheck())) return;
   const b=$('btnBoxJoin'); b.disabled=true; boxLobbyMsg('Recherche de la partie…');
   try{
@@ -3266,8 +3274,8 @@ document.addEventListener('visibilitychange',()=>{ if(!document.hidden) duelSync
 // ---------- Changer de téléphone ----------
 const moveMsg=t=>{ $('moveMsg').textContent=t; };
 function movePayload(){
-  const all=Object.values(loadGames()), last=loadSave();
-  if(last&&!last.G.box) all.push(last);
+  const all=Object.values(loadGames()), last=loadDirect();
+  if(last) all.push(last);
   return {app:'orapamine',all,stats:loadStats(),friends:allFriends(),pseudo:getPseudo()};
 }
 function moveApply(o){
