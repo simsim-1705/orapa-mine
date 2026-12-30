@@ -163,3 +163,7 @@ Tout est dans `index.html` :
 - l'interface, rendue en SVG.
 
 Les sauvegardes portent un numéro de version (`save-1`). Si un changement casse leur format, il faut incrémenter ce numéro : les anciennes sont alors ignorées.
+
+## Notifications et présence
+
+Aucune notification n'est envoyée à un joueur qui a la partie à l'écran (signal toutes les 10 secondes, périmé après 25 secondes, rangé sous la clé 000000 de son journal).

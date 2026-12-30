@@ -736,6 +736,28 @@ const Invite=(()=>{
   }
   return {fmt,link,draw,read,scan,landing};
 })();
+// ---------- Présence : pas de notification à un joueur qui a la partie sous les yeux ----------
+// Tant que la partie en ligne est à l'écran, sa clé « 000000 » porte l'heure. Les journaux commencent à 000001.
+const Presence=(()=>{
+  const BEAT=10000, FRESH=25000;
+  let at=null, last=0;
+  const drop=path=>{ try{ fetch(BOX_URL+path+'.json',{method:'DELETE',keepalive:true}).catch(()=>{}); }catch(e){} };
+  function beat(){
+    const on=!document.hidden&&BOX_URL&&BX&&BX.rh&&G.box&&!G.box.gone?`/g/${BX.rh}/${role}/000000`:null;
+    if(at&&at!==on) drop(at);
+    if(on&&(on!==at||Date.now()-last>=BEAT)){ last=Date.now(); fb('PUT',on,String(last)).catch(()=>{}); }
+    at=on;
+  }
+  setInterval(beat,1000);
+  document.addEventListener('visibilitychange',beat);
+  addEventListener('pagehide',()=>{ if(at){ drop(at); at=null; } });
+  // Vrai si ce joueur n'est pas devant la partie (ou si on ne peut pas le savoir).
+  async function away(rh,r){
+    try{ const v=rh&&await fb('GET',`/g/${rh}/${r}/000000`); return !(v&&Math.abs(Date.now()-Number(v))<FRESH); }
+    catch(e){ return true; }
+  }
+  return {away};
+})();
 // ==== INVITE END
 // ==== LOGIC START
 const COLS=10, ROWS=8;
@@ -2972,7 +2994,8 @@ function pushWanted(p){
 function pushPing(){
   const ep=G.oppPush;
   if(!PUSH_URL||!ep) return;
-  pushSend(ep,false).then(o=>{ if((o.status===404||o.status===410)&&G.oppPush===ep){ G.oppPush=''; save(); } }).catch(()=>{});
+  // Rien si l'autre a la partie à l'écran.
+  Presence.away(BX&&BX.rh,other(role)).then(a=>a&&pushSend(ep,false).then(o=>{ if((o.status===404||o.status===410)&&G.oppPush===ep){ G.oppPush=''; save(); } })).catch(()=>{});
 }
 // Annonce à l'autre joueur l'adresse à prévenir, seulement quand elle change.
 async function pushSync(){
