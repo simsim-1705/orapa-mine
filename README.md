@@ -144,7 +144,7 @@ Le jeu a besoin d'un seul service externe : une base **Firebase Realtime Databas
 - Chaque coup est chiffré dans le navigateur avant envoi. Firebase ne voit que des blocs illisibles rangés sous un identifiant secret.
 - **Les mines ne quittent jamais les appareils.** Chaque téléphone calcule la réponse aux rayons et aux questions. L'adversaire doit donc ouvrir le jeu au moins une fois pour répondre à un rayon, et un coup n'est jamais résolu pendant que son téléphone est fermé.
 - La sécurité repose sur le secret du code. Les règles n'authentifient personne : quiconque connaît le code peut lire et écrire dans la partie. Ne le publiez pas.
-- Une partie est supprimée de la base quand les deux joueurs ont cliqué sur « Terminer et supprimer », ou après 7 jours sans activité, mais seulement quand l'un des deux ouvre le jeu (il n'y a pas de minuteur côté serveur).
+- Une partie est supprimée de la base quand les deux joueurs ont cliqué sur « Terminer et supprimer », ou après 30 jours sans activité, mais seulement quand l'un des deux ouvre le jeu (il n'y a pas de minuteur côté serveur).
 - Formule Spark : 1 Go stocké et 10 Go de téléchargement par mois, très au-delà de ce qu'une partie consomme.
 
 ## Limites connues
@@ -179,3 +179,13 @@ On peut activer les notifications depuis le menu, et inviter un joueur déjà re
 
 ## Messages
 Dans une partie en ligne avec code, le bouton bulle ouvre la conversation (300 caractères par message, 100 gardés). Elle est chiffrée comme les coups et disparaît avec la partie. Les deux joueurs doivent avoir la version à jour. La notification « X vous a écrit » demande les notifications activées et le script du serveur d'envoi à jour (fichier worker.js du dépôt orapa-push).
+
+## Suivi des parties en ligne
+- Une partie sans activité est gardée 30 jours, puis supprimée. Les deux joueurs doivent avoir la version à jour : une ancienne version supprime au bout de 7 jours.
+- La notification dit qui a joué et à quel jeu, et la toucher ouvre la bonne partie. Elle demande le script du serveur d'envoi à jour (worker.js du dépôt orapa-push) et une partie ouverte une fois par chacun, notifications activées. Sinon elle reste générique.
+- Après 12 h sans coup de l'autre, un bouton « Relancer » apparaît dans la partie, une fois par jour, si l'autre a activé ses notifications.
+- Un bandeau « Nouvelle version disponible » propose de recharger quand le site a changé. Le numéro est dans la balise « build » de index.html, calculé par common/stamp.py.
+- L'icône de l'application porte une pastille avec le nombre de parties à jouer, si le téléphone le permet.
+
+## Énigme corsée du week-end
+Le samedi et le dimanche, l'énigme du jour se joue avec le diamant et le corps noir. Même série, même calendrier, même duel. Deux joueurs doivent avoir la même version pour avoir la même mine.

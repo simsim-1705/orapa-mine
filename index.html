@@ -2,6 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
+<meta name="build" content="427a7b88">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0f172a" id="themeColor">
 <meta name="mobile-web-app-capable" content="yes">
@@ -1186,6 +1187,7 @@ const Amis=(()=>{
       }
     } finally { showing=false; }
   }
+  const names=l=>l.map(p=>p.name).join(' et ');
   // Branchement dans un jeu : arrivée depuis le menu ou une invitation, et invitations à l'accueil.
   function glue(o){
     const el=id=>document.getElementById(id);
@@ -1193,10 +1195,15 @@ const Amis=(()=>{
     function readHash(){
       let m=/^#inviter=(.+)$/.exec(location.hash);
       if(m){
-        let id=''; try{ id=decodeURIComponent(m[1]); }catch(e){}
+        let ids=[]; try{ ids=decodeURIComponent(m[1]).split(',').slice(0,2); }catch(e){}
         history.replaceState(null,'',location.pathname+location.search);
-        pending=people().find(p=>p.list.some(c=>c.id===id))||null;
-        if(pending){ showPage('play'); showTab('online'); o.msg(`Invitation pour ${pending.name} : choisissez les options, puis touchez « Créer une partie ».`); }
+        const all=people(), found=ids.map(id=>all.find(p=>p.list.some(c=>c.id===id))).filter(Boolean);
+        pending=found.length?found:null;
+        if(pending){
+          showPage('play'); showTab('online');
+          const seats=document.querySelector(`input[name=seats][value="${found.length+1}"]`); if(seats) seats.checked=true;
+          o.msg(`Invitation pour ${names(pending)} : choisissez les options, puis touchez « Créer une partie ».`);
+        }
         return;
       }
       m=/^#rejoindre=([A-Z0-9]{12,20})$/.exec(location.hash);
@@ -1209,11 +1216,11 @@ const Amis=(()=>{
     }
     async function created(code){
       if(!pending) return;
-      const p=pending; pending=null;
-      try{
-        const told=await send(o.url,p,o.game,code,o.pseudo());
-        o.toast(told?`Invitation envoyée à ${p.name}.`:`Invitation déposée, mais ${p.name} n'a pas de notification connue : prévenez de vive voix.`);
-      }catch(e){ o.toast("L'invitation n'a pas pu être déposée : partagez le code."); }
+      const list=pending, told=[], mute=[], failed=[]; pending=null;
+      for(const p of list){ try{ (await send(o.url,p,o.game,code,o.pseudo())?told:mute).push(p); }catch(e){ failed.push(p); } }
+      o.toast([told.length&&`Invitation envoyée à ${names(told)}.`,
+        mute.length&&`Invitation déposée, mais pas de notification connue pour ${names(mute)} : prévenez de vive voix.`,
+        failed.length&&`Invitation non déposée pour ${names(failed)} : partagez le code.`].filter(Boolean).join(' '));
     }
     const box=document.createElement('div'); box.className='invits'; el('lobby').prepend(box);
     const refresh=()=>{ if(!document.hidden&&box.offsetParent!==undefined) show(box,o.url); };
@@ -1228,7 +1235,7 @@ const Amis=(()=>{
 // ---------- Chat des parties en ligne (commun aux jeux) ----------
 // Les messages passent par la boîte chiffrée de la partie, comme les coups. Utilise G, role, BX, post, commit, save.
 const Chat=(()=>{
-  const MAX=300, KEEP=100, PAUSE=30000;
+  const MAX=300, KEEP=100, PAUSE=30000, QUICK=['👍','😂','😱','👏','😡','❤️'];
   let ui=null, pseudo=()=>'', drawn='';
   const sent={};
   const live=()=>!!(G.box&&!G.box.gone&&!G.lost);
@@ -1254,13 +1261,15 @@ const Chat=(()=>{
     for(const r of to){
       const ep=table?(G.eps||{})[r]:G.oppPush, keys=table?(G.epKeys||{})[r]:G.oppKeys;
       if(!ep||Date.now()-(sent[ep]||0)<PAUSE) continue;
-      Presence.away(rh,r).then(a=>{
+      const gid=G.gid;
+      Presence.away(rh,r).then(async a=>{
         if(!a) return;
         sent[ep]=Date.now();
-        return fetch(PUSH_URL,{method:'POST',keepalive:true,headers:{'Content-Type':'application/json'},body:JSON.stringify(keys?{endpoint:ep,keys,chat:{name:pseudo()}}:{endpoint:ep})});
+        return fetch(PUSH_URL,{method:'POST',keepalive:true,headers:{'Content-Type':'application/json'},body:JSON.stringify(keys?{endpoint:ep,keys,chat:{name:pseudo(),id:await partieTag(gid)}}:{endpoint:ep})});
       }).catch(()=>{});
     }
   }
+  const EMO=/^(?:\p{Extended_Pictographic}[\uFE0F\u200D]*){1,3}$/u;
   function draw(){
     if(!ui) return;
     const on=live();
@@ -1278,10 +1287,11 @@ const Chat=(()=>{
       const d=document.createElement('div'); d.className='chatMsg'+(m.f==='me'?' mine':'');
       const h=document.createElement('small'), t=document.createElement('span');
       h.textContent=(m.f==='me'?'Vous':who(m.f))+', '+new Date(m.t).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'});
-      t.textContent=m.x; d.append(h,t); ui.log.appendChild(d);
+      t.textContent=m.x; if(EMO.test(m.x)) t.className='big'; d.append(h,t); ui.log.appendChild(d);
     }
     ui.log.scrollTop=ui.log.scrollHeight;
   }
+  function open(){ if(!ui||!live()) return; document.getElementById('toast').hidden=true; ui.panel.hidden=false; drawn=''; draw(); if(ui.fit) ui.fit(); }
   function init(o){
     pseudo=o.pseudo;
     const bell=document.getElementById('btnPushGame');
@@ -1294,7 +1304,9 @@ const Chat=(()=>{
 .chatMsg{align-self:flex-start;max-width:85%;border:1px solid var(--line);border-radius:12px;padding:6px 10px;background:var(--bg);overflow-wrap:anywhere;text-align:left}
 .chatMsg.mine{align-self:flex-end;border-color:var(--accent,#38bdf8)}
 .chatMsg small{display:block;opacity:.7;font-size:12px}
+.chatMsg .big{font-size:30px;line-height:1.2}
 .chatNone{opacity:.7;text-align:center}
+#chatQuick{display:flex;gap:6px;margin-top:8px}#chatQuick button{flex:1;min-width:0;padding:0;height:38px;font-size:20px}
 #chat form{display:flex;gap:8px;margin-top:8px}
 #chat input{flex:1;min-width:0;font-size:16px;text-transform:none;letter-spacing:normal;text-align:left;margin:0;width:auto;padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--text)}`;
     document.head.appendChild(css);
@@ -1303,22 +1315,145 @@ const Chat=(()=>{
     btn.innerHTML='<svg class="ic" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H10l-5 4v-4H4z"/></svg>';
     count.hidden=true; btn.appendChild(count); bell.after(btn);
     const panel=document.createElement('div'); panel.id='chat'; panel.hidden=true;
-    panel.innerHTML='<div role="dialog" aria-modal="true" aria-label="Messages"><header><strong>Messages</strong><button type="button" id="chatClose">Fermer</button></header><div id="chatLog" aria-live="polite"></div><form id="chatForm" autocomplete="off"><input id="chatIn" maxlength="300" placeholder="Votre message" aria-label="Votre message" enterkeyhint="send"><button type="submit">Envoyer</button></form></div>';
+    panel.innerHTML='<div role="dialog" aria-modal="true" aria-label="Messages"><header><strong>Messages</strong><button type="button" id="chatClose">Fermer</button></header><div id="chatLog" aria-live="polite"></div><div id="chatQuick" role="group" aria-label="Réactions rapides"></div><form id="chatForm" autocomplete="off"><input id="chatIn" maxlength="300" placeholder="Votre message" aria-label="Votre message" enterkeyhint="send"><button type="submit">Envoyer</button></form></div>';
     document.body.appendChild(panel);
     ui={btn,count,panel,log:panel.querySelector('#chatLog')};
     const input=panel.querySelector('#chatIn');
-    btn.onclick=()=>{ document.getElementById('toast').hidden=true; panel.hidden=false; drawn=''; draw(); };
+    for(const q of QUICK){ const b=document.createElement('button'); b.type='button'; b.textContent=q; b.setAttribute('aria-label','Envoyer '+q); b.onclick=()=>send(q); panel.querySelector('#chatQuick').appendChild(b); }
+    btn.onclick=open;
+    // Le clavier du téléphone réduit la zone visible sans déplacer le panneau : on le cale dessus.
+    const vv=window.visualViewport;
+    if(vv){ const fit=()=>{ if(panel.hidden) return; panel.style.top=vv.offsetTop+'px'; panel.style.bottom='auto'; panel.style.height=vv.height+'px'; panel.firstChild.style.maxHeight=Math.round(vv.height*(vv.height<500?.98:.75))+'px'; ui.log.scrollTop=ui.log.scrollHeight; }; vv.addEventListener('resize',fit); vv.addEventListener('scroll',fit); input.addEventListener('focus',()=>setTimeout(fit,300)); ui.fit=fit; }
     panel.querySelector('#chatClose').onclick=()=>{ panel.hidden=true; };
     panel.onclick=e=>{ if(e.target===panel) panel.hidden=true; };
     panel.querySelector('#chatForm').onsubmit=e=>{ e.preventDefault(); if(send(input.value)) input.value=''; };
     setInterval(draw,700);
   }
-  return {init,receive,send,ping};
+  return {init,receive,send,ping,open};
+})();
+// ---------- Suivi des parties à distance (commun aux jeux) ----------
+// Notification qui nomme le joueur et le jeu, ouverture directe d'une partie, relance, pastille, nouvelle version.
+const KEEP_DAYS=30;   // une partie en ligne sans activité est gardée 30 jours
+// Repère d'une partie pour les notifications : dérivé de son identifiant, il ne permet pas de retrouver la salle.
+const partieTags={};
+async function partieTag(gid){
+  if(!partieTags[gid]){
+    const h=new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode('partie:'+gid)));
+    partieTags[gid]=[...h.slice(0,6)].map(x=>x.toString(16).padStart(2,'0')).join('');
+  }
+  return partieTags[gid];
+}
+// Pastille sur l'icône : la liste des parties où c'est à moi, partagée entre le menu, les jeux et leurs service workers.
+const Pastille=(()=>{
+  const KEY='/pastille.json';
+  let queue=Promise.resolve();
+  const run=fn=>queue=queue.then(async()=>{
+    if(!('caches' in window)) return;
+    const c=await caches.open('jeux-pastille'), r=await c.match(KEY);
+    let old=[]; try{ old=r?await r.json():[]; }catch(e){}
+    const next=[...new Set(fn(Array.isArray(old)?old:[]))];
+    if(next.join()===old.join()) return;
+    await c.put(KEY,new Response(JSON.stringify(next)));
+    if(navigator.setAppBadge) await (next.length?navigator.setAppBadge(next.length):navigator.clearAppBadge());
+  }).catch(()=>{});
+  return {
+    mark:(tag,on)=>run(l=>on?[...l,tag]:l.filter(x=>x!==tag)),
+    replace:tags=>run(()=>tags),
+  };
+})();
+// Compare le numéro de construction de la page à celui du site ; ne recharge jamais sans un toucher.
+const MiseAJour=(()=>{
+  const RE=/<meta name="build" content="([0-9a-f]{8})">/;
+  let last=0, refused='';
+  const mine=()=>{ const m=document.querySelector('meta[name=build]'); return m?m.content:''; };
+  async function check(before){
+    if(document.hidden||!/^[0-9a-f]{8}$/.test(mine())||Date.now()-last<60000) return;
+    last=Date.now();
+    try{
+      const r=await fetch(location.pathname.replace(/[^/]*$/,'')+'index.html',{headers:{Range:'bytes=0-1023'},cache:'no-store'});
+      const m=r.ok&&RE.exec(await r.text());
+      if(m&&m[1]!==mine()&&m[1]!==refused) show(m[1],before);
+    }catch(e){}
+  }
+  function show(build,before){
+    if(document.getElementById('maj')) return;
+    const d=document.createElement('div'); d.id='maj'; d.setAttribute('role','status');
+    d.style.cssText='position:fixed;left:8px;right:8px;top:max(8px,env(safe-area-inset-top));z-index:85;max-width:520px;margin:0 auto;display:flex;align-items:center;gap:8px;padding:8px 12px;border-radius:14px;background:var(--panel);color:var(--text);border:2px solid var(--accent,#38bdf8);box-shadow:0 6px 20px rgba(0,0,0,.35)';
+    const t=document.createElement('span'), go=document.createElement('button'), no=document.createElement('button');
+    t.textContent='Nouvelle version disponible'; t.style.flex='1'; go.textContent='Recharger'; go.className='main'; no.textContent='Plus tard';
+    no.onclick=()=>{ refused=build; d.remove(); };
+    go.onclick=async()=>{ go.disabled=true; try{ await fetch(location.pathname,{cache:'reload'}); }catch(e){} if(before) before(); location.reload(); };
+    d.append(t,go,no); document.body.appendChild(d);
+  }
+  function init(before){
+    check(before); setInterval(()=>check(before),600000);
+    document.addEventListener('visibilitychange',()=>check(before));
+  }
+  return {init,check:b=>{ last=0; return check(b); }};
+})();
+const Suivi=(()=>{
+  const H=3600000;
+  let o=null, btn=null, marked='';
+  // Envoi par le serveur ; sans les clés du téléphone d'en face, la notification reste générique.
+  async function send(ep,keys,kind){
+    const body=keys?{endpoint:ep,keys,turn:{game:o.game,kind,name:o.pseudo(),id:await partieTag(G.gid)}}:{endpoint:ep};
+    return (await fetch(o.url,{method:'POST',keepalive:true,headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})).json();
+  }
+  async function find(id){
+    for(const rec of Object.values(o.games())){ const gid=rec.G.gid; if(gid===id||await partieTag(gid)===id) return rec; }
+    return null;
+  }
+  async function open(id,chat){
+    const rec=await find(id);
+    if(!rec){ o.toast("Cette partie n'est plus sur ce téléphone."); return; }
+    if(o.inGame()){
+      if(G.gid===rec.G.gid){ if(chat) Chat.open(); return; }
+      if(!G.box&&o.live()){ o.toast('Une partie en ligne vous attend.'); return; }
+      history.replaceState(null,'',location.pathname+location.search+'#ouvrir='+id+(chat?'&chat':'')); location.reload(); return;
+    }
+    o.resume(rec); if(chat&&o.inGame()) Chat.open();
+  }
+  function readHash(){
+    const m=/^#ouvrir=([a-z0-9-]{8,40})(&chat)?$/.exec(location.hash); if(!m) return;
+    history.replaceState(null,'',location.pathname+location.search);
+    open(m[1],!!m[2]);
+  }
+  // Au-delà de 12 h sans coup, une relance par jour.
+  function tick(){
+    if(!btn) return;
+    const w=o.inGame()&&G.box&&!G.box.gone&&!G.lost?o.waiting():null, now=Date.now();
+    const to=w&&w.to.filter(x=>x.ep)||[], show=to.length>0&&now-w.since>12*H&&now-(G.nudged||0)>24*H;
+    btn.hidden=!show; if(show) btn.textContent='Relancer '+to.map(x=>x.name).join(' et ');
+    btn.onclick=async()=>{
+      btn.disabled=true; let ok=0;
+      for(const x of to){ try{ if((await send(x.ep,x.keys,'nudge')).ok) ok++; }catch(e){} }
+      btn.disabled=false;
+      if(ok){ G.nudged=Date.now(); save(); btn.hidden=true; o.toast('Relance envoyée.'); }
+      else o.toast("La relance n'est pas partie : notification refusée ou réseau absent.");
+    };
+    if(o.inGame()&&G.box&&G.gid){
+      const mine=!G.box.gone&&o.mine(), sig=G.gid+mine;
+      if(sig!==marked){ marked=sig; partieTag(G.gid).then(t=>Pastille.mark(t,mine)); }
+    }
+  }
+  function init(x){
+    o=x;
+    btn=document.createElement('button'); btn.id='btnNudge'; btn.type='button'; btn.hidden=true; btn.style.cssText='display:block;width:100%;margin:0 0 12px';
+    document.getElementById('statusCard').after(btn);
+    setInterval(tick,1000); tick();
+    addEventListener('hashchange',readHash); readHash();
+    if(navigator.serviceWorker) navigator.serviceWorker.addEventListener('message',e=>{ if(e.data&&e.data.ouvrir) open(String(e.data.ouvrir),!!e.data.chat); });
+    const close=()=>{ if(!document.hidden&&navigator.serviceWorker&&navigator.serviceWorker.getRegistration) navigator.serviceWorker.getRegistration().then(r=>r&&r.getNotifications&&r.getNotifications()).then(l=>(l||[]).forEach(n=>{ if(/turn|message/.test(n.tag)) n.close(); })).catch(()=>{}); };
+    document.addEventListener('visibilitychange',close); close();
+    // Après un rechargement, on revient dans la partie en ligne affichée.
+    MiseAJour.init(()=>{ save(); if(o.inGame()&&G.box&&!G.box.gone) history.replaceState(null,'',location.pathname+location.search+'#ouvrir='+G.gid); });
+  }
+  return {init,send,open,tick};
 })();
 const $=id=>document.getElementById(id);
 let peer=null, conn=null, role=null;
 const other=r=>r==='host'?'guest':'host';
-const G={chat:[],chatNew:0,layout:null,notes:null,rays:[],log:[],turn:null,waiting:false,over:false,winner:null,
+const G={chat:[],chatNew:0,nudged:0,layout:null,notes:null,rays:[],log:[],turn:null,waiting:false,over:false,winner:null,
   attempts:2,oppAttempts:2,mode:'note',sel:{col:'B',s:-1},oppLayout:null,showMine:false,reveal:false,
   phase:'rules',placed:GEMS.map(()=>null),selG:null,cur:null,hover:null,ready:false,oppReady:false,setupMsg:'',
   asks:[],oppRays:[],oppAskN:0,daily:null,statsDone:false,chk:{},myRematch:false,oppRematch:false,prevMine:false,prevOver:false,
@@ -1646,13 +1781,16 @@ const dayKey=d=>`${d.getFullYear()}-${pad2(d.getMonth()+1)}-${pad2(d.getDate())}
 const todayStr=()=>dayKey(new Date());
 const dateFr=t=>{ const [y,m,d]=t.split('-'); return `${d}/${m}/${y}`; };
 const pl=(n,w)=>`${n} ${w}${n>1?'s':''}`;
+// Samedi et dimanche, l'énigme du jour est corsée : diamant et corps noir en plus.
+const isHard=day=>[0,6].includes(new Date(day+'T12:00:00').getDay());
 function startSolo(ext,daily){
   boxStop();
   role='host';
   const day=daily?todayStr():null;
-  ext=daily?{diamond:false,black:false}:{diamond:!!ext.diamond,black:!!ext.black};   // l'énigme du jour se joue toujours avec les règles de base
+  const hard=!!day&&isHard(day);
+  ext=daily?{diamond:hard,black:hard}:{diamond:!!ext.diamond,black:!!ext.black};
   setExtensions(ext);
-  const grid=day?generateSeeded('orapamine-daily-v1-'+day):generate();
+  const grid=day?generateSeeded(`orapamine-daily-${hard?'we-':''}v1-${day}`):generate();
   Object.assign(G,{layout:null,rays:[],asks:[],log:[],turn:'host',waiting:false,over:false,winner:null,
     attempts:2,oppAttempts:2,mode:'ray',oppLayout:null,showMine:false,reveal:false,phase:'play',
     placed:GEMS.map(()=>null),selG:null,cur:null,hover:null,ready:true,oppReady:true,setupMsg:'',
@@ -1989,7 +2127,7 @@ function renderView(){
     if(G.over&&G.winner===role){ st.textContent='Mine trouvée !'; sub.textContent=`Score : ${G.actions} action${G.actions>1?'s':''} (rayons et questions). Essais de solution utilisés : ${2-G.attempts}.`; }
     else if(G.over&&G.winner==='abandon'){ st.textContent='Abandon'; sub.textContent='Voici la mine cachée.'; }
     else if(G.over){ st.textContent='Perdu'; sub.textContent='Les deux essais de solution sont utilisés. Voici la mine cachée.'; }
-    else { st.textContent=G.daily?`Énigme du jour du ${dateFr(G.daily)}`:'Énigme en solo'; sub.textContent=`Actions : ${G.actions}. Essais de solution restants : ${G.attempts}.`; }
+    else { st.textContent=G.daily?`${G.ext.diamond?'Énigme corsée':'Énigme du jour'} du ${dateFr(G.daily)}`:'Énigme en solo'; sub.textContent=`Actions : ${G.actions}. Essais de solution restants : ${G.attempts}.`; }
   } else if(G.over){
     st.textContent=G.winner===role?'Victoire !':'Défaite';
     sub.textContent=G.winner===role?'Vous avez trouvé la mine adverse.':(G.oppName?G.oppName+' a gagné.':'Votre adversaire a gagné.');
@@ -2112,12 +2250,12 @@ function bestStreak(st){
 }
 function renderDaily(){
   const st=loadStats(), t=todayStr(), r=st.daily[t], streak=dailyStreak(st), best=bestStreak(st);
-  $('dailyLab').textContent=`Énigme du jour · ${dateFr(t).slice(0,5)}`;
+  $('dailyLab').textContent=`${isHard(t)?'Énigme corsée du week-end':'Énigme du jour'} · ${dateFr(t).slice(0,5)}`;
   $('dailyStreakN').innerHTML=FLAME+`<b>${streak}</b>`;
   $('dailyStreakN').setAttribute('aria-label',`Série de ${pl(streak,'jour')}`);
   $('dailyTitle').textContent=!r?'La mine du jour vous attend':r.solved?'Énigme résolue':'Énigme jouée';
-  $('dailyInfo').textContent=!r?(streak?`Résolvez-la pour porter la série à ${streak+1}.`:'Résolvez-la pour commencer une série.')
-    :r.solved?`${pl(r.actions,'action')} : ${pl(r.rays,'rayon')}, ${pl(r.asks,'question')}.`:'Non résolue. La prochaine arrive demain.';
+  $('dailyInfo').textContent=(!r&&isHard(t)?'Avec le diamant et le corps noir. ':'')+(!r?(streak?`Résolvez-la pour porter la série à ${streak+1}.`:'Résolvez-la pour commencer une série.')
+    :r.solved?`${pl(r.actions,'action')} : ${pl(r.rays,'rayon')}, ${pl(r.asks,'question')}.`:'Non résolue. La prochaine arrive demain.');
   let days='';
   for(let i=6;i>=0;i--){
     const d=new Date(); d.setDate(d.getDate()-i); const x=st.daily[dayKey(d)], ok=x&&x.solved;
@@ -2137,7 +2275,7 @@ function shareText(day){
   const seq=r.seq||('r'.repeat(r.rays)+'q'.repeat(r.asks));
   const squares=(seq.match(/.{1,10}/g)||[]).map(l=>[...l].map(c=>c==='r'?'🟦':'🟪').join('')).join('\n');
   const streak=dailyStreak(st);
-  return `💎 Orapa Mine, énigme du ${dateFr(day).slice(0,5)}\n`
+  return `💎 Orapa Mine, énigme ${isHard(day)?'corsée ':''}du ${dateFr(day).slice(0,5)}\n`
     +(r.solved?`Résolue en ${pl(r.actions,'action')}`:'Non résolue')+(streak?` · 🔥 ${streak}`:'')+(squares?'\n'+squares:'');
 }
 async function copyShare(day){
@@ -2278,7 +2416,7 @@ const SLOT=new URLSearchParams(location.search).get('slot')||'';
 const SAVE_KEY='orapamine-save'+(SLOT?'-'+SLOT:'');
 const PERSIST=['gid','met','seqOut','lastRecv','outbox','layout','notes','rays','asks','log','turn','waiting','over','winner',
   'myName','oppName','attempts','oppAttempts','oppLayout','reveal','phase','placed','ready','oppReady','myExt','oppExt','ext',
-  'rulesOk','oppRulesOk','myRematch','oppRematch','sel','solo','hidden','actions','box','oppRays','oppAskN','daily','statsDone','myPush','oppPush','myPushKeys','oppKeys','chat','chatNew','seq','hunt','huntScore','oppHunt'];
+  'rulesOk','oppRulesOk','myRematch','oppRematch','sel','solo','hidden','actions','box','oppRays','oppAskN','daily','statsDone','myPush','oppPush','myPushKeys','oppKeys','chat','chatNew','nudged','seq','hunt','huntScore','oppHunt'];
 function save(){
   if(!role||!G.gid||G.lost||!G.notes) return;
   try{
@@ -2313,7 +2451,7 @@ async function okToStartNew(enLigne){
 }
 function restore(s){
   role=s.role;
-  Object.assign(G,{chat:[],chatNew:0,myName:'',oppName:'',solo:false,hidden:null,actions:0,box:null,oppRays:[],oppAskN:0,daily:null,statsDone:true,myPush:'',oppPush:'',seq:'',hunt:s.G.over?'shown':'',huntScore:0,oppHunt:0},s.G);   // statsDone:true pour les anciennes sauvegardes, déjà jouées avant les statistiques
+  Object.assign(G,{chat:[],chatNew:0,nudged:0,myName:'',oppName:'',solo:false,hidden:null,actions:0,box:null,oppRays:[],oppAskN:0,daily:null,statsDone:true,myPush:'',oppPush:'',seq:'',hunt:s.G.over?'shown':'',huntScore:0,oppHunt:0},s.G);   // statsDone:true pour les anciennes sauvegardes, déjà jouées avant les statistiques
   setExtensions(G.ext);
   Object.assign(G,{selG:null,cur:null,hover:null,mode:G.solo?'ray':'note',showMine:false,chk:{},setupMsg:'',
     prevMine:false,prevOver:G.over,online:!!(G.solo||G.box),helloOk:!!(G.solo||G.box),lost:false});
@@ -2399,6 +2537,11 @@ function gameStatus(rec,info){
   else mine=turn===me&&!waiting;
   return mine?{text:'À vous',mine:true,name}:{text:'En attente',name};
 }
+function resumeGame(gid){
+  if(!needPseudo()) return;
+  const r=loadGames()[gid]; if(!r||r.version!==VERSION) return;
+  stashDirect(); try{ localStorage.setItem(SAVE_KEY,JSON.stringify(r)); }catch(e){} restore(r);
+}
 function renderGames(){
   const card=$('gamesCard'), list=$('gamesList'), all=Object.values(loadGames()).sort((a,b)=>b.t-a.t);
   card.hidden=!all.length;
@@ -2414,7 +2557,7 @@ function renderGames(){
     info.append(title,badge,when);
     const go=document.createElement('button'); go.className='main'; go.textContent='Reprendre';
     go.disabled=rec.version!==VERSION;
-    go.onclick=()=>{ if(!needPseudo()) return; const r=loadGames()[rec.gid]; if(!r) return; stashDirect(); try{ localStorage.setItem(SAVE_KEY,JSON.stringify(r)); }catch(e){} restore(r); };
+    go.onclick=()=>resumeGame(rec.gid);
     const del=document.createElement('button'); del.textContent='Supprimer'; del.onclick=()=>removeGame(rec);
     row.append(info,go,del); list.appendChild(row);
   }
@@ -2992,7 +3135,7 @@ async function boxFlush(){
       const sealed=await boxSeal({v:BOXV,q:e.q,a:G.lastRecv,p:e.p,t:Date.now()},`${me.rh}|${role}|${k}`);
       await fb('PUT',`/g/${me.rh}/${role}/${k}`,sealed);
       G.outbox=G.outbox.filter(x=>x.q!==e.q);   // écrit : la base le garde, inutile de le renvoyer
-      if(pushWanted(e.p)) pushPing();
+      if(pushWanted(e.p)) pushPing(pushKind(e.p));
       if(e.p.t==='chat') Chat.ping();
       if(G.box) G.box.last=Date.now();
       save(); me.err=null; me.lastOk=Date.now();
@@ -3045,7 +3188,7 @@ function boxRender(){
     $('boxSum').textContent='· supprimée';
     $('boxStat').textContent={me:'Vous avez supprimé cette partie de la boîte aux lettres.',both:'La partie a été supprimée de la boîte aux lettres : vous avez tous les deux terminé.',
       opp:"Votre adversaire a supprimé cette partie de la boîte aux lettres. Elle n'est plus jouable, mais vous pouvez encore la consulter.",
-      idle:'Partie supprimée de la boîte aux lettres : plus de 7 jours sans activité.'}[gone]||'Partie supprimée de la boîte aux lettres.';
+      idle:'Partie supprimée de la boîte aux lettres : plus de 30 jours sans activité.'}[gone]||'Partie supprimée de la boîte aux lettres.';
     if(!G.over){ $('status').textContent='Partie supprimée'; $('sub').textContent=$('boxStat').textContent; }
     return;
   }
@@ -3071,8 +3214,8 @@ function boxByeRender(){
   b.hidden=false; note.hidden=false;
   if(!byeOpened){ byeOpened=true; $('boxCard').open=true; }
   if(G.box.byeRecv){ b.disabled=false; b.textContent="Supprimer la partie en ligne"; note.textContent="Votre adversaire a terminé : tout le monde a lu la fin de la partie."; }
-  else if(G.box.byeSent){ b.disabled=true; b.textContent="En attente de l'adversaire pour supprimer…"; note.textContent="La partie sera supprimée dès que votre adversaire aura terminé aussi, ou après 7 jours sans activité."; }
-  else { b.disabled=false; b.textContent='Terminer et supprimer la partie en ligne'; note.textContent="Pour une revanche, ne touchez pas à ce bouton. La partie est supprimée dès que vous avez tous les deux terminé, ou après 7 jours sans activité."; }
+  else if(G.box.byeSent){ b.disabled=true; b.textContent="En attente de l'adversaire pour supprimer…"; note.textContent="La partie sera supprimée dès que votre adversaire aura terminé aussi, ou après 30 jours sans activité."; }
+  else { b.disabled=false; b.textContent='Terminer et supprimer la partie en ligne'; note.textContent="Pour une revanche, ne touchez pas à ce bouton. La partie est supprimée dès que vous avez tous les deux terminé, ou après 30 jours sans activité."; }
 }
 function boxMarkGone(how){
   if(!G.box||G.box.gone) return;
@@ -3115,9 +3258,9 @@ async function boxAfterPoll(me){
 async function boxHousekeeping(me){
   if(!G.box||G.box.gone) return;
   const days=(Date.now()-(G.box.last||Date.now()))/86400000;
-  if(days<=7) return;
+  if(days<=KEEP_DAYS) return;
   if(G.over){
-    if(await boxDeleteRoom(true,'idle')) showToast('Partie en ligne supprimée : plus de 7 jours sans activité.');
+    if(await boxDeleteRoom(true,'idle')) showToast('Partie en ligne supprimée : plus de 30 jours sans activité.');
     return;
   }
   const yes=await askConfirm(`Aucune activité sur cette partie en ligne depuis ${Math.floor(days)} jours. La supprimer de la boîte aux lettres ? Votre adversaire ne pourra plus la reprendre.`,'Supprimer');
@@ -3126,7 +3269,7 @@ async function boxHousekeeping(me){
 }
 function boxLobbyMsg(t){ $('boxLobbyMsg').textContent=t; }
 function boxEnter(code,rh){
-  G.chat=[]; G.chatNew=0; G.myPush=''; G.myPushKeys=false; G.oppPush=''; G.oppKeys=null; G.hunt=''; G.huntScore=0; G.oppHunt=0;
+  G.chat=[]; G.chatNew=0; G.nudged=0; G.myPush=''; G.myPushKeys=false; G.oppPush=''; G.oppKeys=null; G.hunt=''; G.huntScore=0; G.oppHunt=0;
   G.box={code,last:Date.now()}; G.gid='box-'+rh.slice(0,16); G.online=true; G.helloOk=true; G.met=true;
   newGame();
   $('lobby').style.display='none'; $('game').style.display='block';
@@ -3309,11 +3452,12 @@ function pushWanted(p){
     default: return false;
   }
 }
-function pushPing(){
+const pushKind=p=>p.t==='rematch'?'rematch':p.t==='start'?'start':p.t==='guessRes'||G.over?'end':'turn';
+function pushPing(kind){
   const ep=G.oppPush;
   if(!PUSH_URL||!ep) return;
   // Rien si l'autre a la partie à l'écran.
-  Presence.away(BX&&BX.rh,other(role)).then(a=>a&&pushSend(ep,false).then(o=>{ if((o.status===404||o.status===410)&&G.oppPush===ep){ G.oppPush=''; save(); } })).catch(()=>{});
+  Presence.away(BX&&BX.rh,other(role)).then(a=>a&&Suivi.send(ep,G.oppKeys,kind).then(o=>{ if((o.status===404||o.status===410)&&G.oppPush===ep){ G.oppPush=''; save(); } })).catch(()=>{});
 }
 // Annonce à l'autre joueur l'adresse à prévenir, seulement quand elle change.
 async function pushSync(){
@@ -3664,6 +3808,11 @@ if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol)){
   }
 })();
 Chat.init({pseudo:getPseudo});
+// À qui est-ce ? (même lecture que la liste des parties)
+const onMe=()=>{ const st=gameStatus({role,gid:G.gid,G},null); return !!st.mine; };
+Suivi.init({game:'orapa',url:PUSH_URL,pseudo:getPseudo,toast:showToast,games:loadGames,inGame:()=>$('game').style.display==='block',live:()=>G.online&&!G.solo,
+  resume:rec=>resumeGame(rec.G.gid),mine:onMe,
+  waiting:()=>G.solo||G.over||onMe()||!G.lastRecv?null:{since:G.box.last||Date.now(),to:[{name:oppCap(),ep:G.oppPush,keys:G.oppKeys}]}});
 amisLink=Amis.glue({game:'orapa',url:PUSH_URL,msg:boxLobbyMsg,toast:showToast,pseudo:getPseudo});
 </script>
 </body>
