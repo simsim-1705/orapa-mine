@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="059046ab">
+<meta name="build" content="3f2ba795">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0f172a" id="themeColor">
 <meta name="mobile-web-app-capable" content="yes">
@@ -115,6 +115,14 @@ body.dragging,body.dragging *{user-select:none;-webkit-user-select:none;cursor:g
 #dlg[hidden],#toast[hidden]{display:none}
 .dlgbox{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px;max-width:420px;width:100%}
 .dlgbox p{margin:0 0 12px}
+#plus{position:fixed;inset:0;z-index:80;background:rgba(2,6,23,.78);display:flex;align-items:center;justify-content:center;padding:max(16px,env(safe-area-inset-top)) 16px max(16px,env(safe-area-inset-bottom))}
+#plus>div{box-sizing:border-box;width:100%;max-width:400px;max-height:100%;display:flex;flex-direction:column;padding:20px;border-radius:20px;border:2px solid #fbbf24;background:linear-gradient(135deg,#3a2a05,#6b4e0f);color:#fff;box-shadow:0 12px 40px rgba(0,0,0,.5)}
+#plus section{overflow:auto;min-height:0}
+#plus section.more{-webkit-mask-image:linear-gradient(#000 calc(100% - 56px),transparent);mask-image:linear-gradient(#000 calc(100% - 56px),transparent)}
+#plus span{display:block;text-align:center;font-size:52px;line-height:1.1}
+#plus h2{margin:8px 0 16px;text-align:center;text-transform:none;letter-spacing:0;font-weight:700;font-size:22px;line-height:1.25;color:#fde68a}
+#plus p{margin:0 0 12px;font-size:16px;line-height:1.45;color:#fff}
+#plus button{display:block;width:100%;height:46px;flex:none;margin-top:12px;background:#fbbf24;border-color:#fbbf24;color:#1f1503;font-weight:700}
 #toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:70;background:var(--panel);border:1px solid var(--accent);border-radius:10px;padding:10px 14px;max-width:90vw;text-align:center}
 #resumeCard{border:1px solid var(--accent);border-radius:10px;padding:10px 12px;margin-bottom:14px}
 #resumeCard h2{margin-bottom:4px}
@@ -2325,6 +2333,48 @@ function recordEnd(){
     }
   }
   Trophees.ended();
+  if(G.winner!=='abandon') plusOpen(2500);
+}
+// Contenu scellé, ouvert ou non en fin de partie.
+const PLUS='VSzOlwiAAHD3j8OvGv963PQvvp2vK7NOicDMaQDC+vT7CXs6ysk4ejZ35q754g1dJ8gwU91215BgHkEtfJRiMhC+5a0KB/3Y9cdsekwqzC+ebxeBb09Wxi5Mx8rHpIlPkYflwQ839BUOTruaItGS9BMWVK+Y+Ey7nA1Bmb3g8OZ/DGfp+MY244PBlstVJ+mXeNrlklFqXiC8/u9swYNiHfTE3iKjefR2ZMbE5RL43WlLuwbQhpMLaZqGRMW8/cFIH7zsLvO/txiW6E6/ERAG08KGWFoh6f0El65KeJDR+kpIv8Op73tR/Glb4aXvhJ+kqCF5uEAucm7N6QavOekQHVXodgrgHZDtghpWSDAr/Pre1M2FzaaYODvreBC1acpdoBvrQ18eDy5lMOO/p/bu1PMFgB5DWFgzRr5W4VgrAXYYzykGhsV+Bo2zEWg80KHvJDWf/VZgE0KeCG7ArweQu3k+PtwxsqAC/Mcc6brgHLp2E0WbMGx2suaw+zCUWoKuNOGxrPnk3PfeW0l2bAcrVEC57W5J6G7/5tUTniyVH1MGvAW8QBnAjI1/jIoNJAuRdHJyglov6pbtQSntsI581NHUIBrcN3/m2vc/rGjSfIDYQCr5xzTJMfJ6HlAH6Rd6Pn9ZuGyRqCDHRSwgjJyIi5YyTyssELoTCkrMer3k4jds+z+lqW8WgZxYmH5m5XfNwi5qfdo4XaXOim0WRUCsjlRAYpvJRgD9QUT1iMXi9qHju7H2PeM19NP/kt03Z+EtXuqXHmWMUnhMmzyoRGu2IJcpGtgDwZfeqDy8kZGmb66t1QPAbLeT1cVOknmJEkinrWxHUXNDd8PLwYEvUIQ5TA8rP+7cH2MfktHqEbdK+SGirs0DBj0aH/ec7WhOG+ucwacyASOXtxFKtR2LagV7ldl4cZp5fZGRYk035iFqmHFrnNYMrRCKKPxj7QzHHjOmsvEOeQkzjsXrKhNmJbBKxHLeuYqCkrHgbfrbsI7CBRThAYc8ZTtHpRo7TWsCNCAgMEsb7fQ8iJz3H3LbvFrKJrtowEllAp7JMRey8sqPdUOqEuXhSPZA8VPJLcyeDS2gpTnxRhP2VkBvknGs';
+let plusTried='';
+async function plusOpen(wait){
+  const d=Trophees.load(); if(d.x){ if(!d.x.vu) plusShow(wait); return; }
+  const p=getPseudo(), words=new Set(), e=new TextEncoder(), L=/\p{L}/u;
+  if(!p||p===plusTried||!window.crypto||!crypto.subtle) return;
+  plusTried=p;
+  for(let i=0;i<p.length;i++){
+    if(!L.test(p[i])||(i&&L.test(p[i-1])&&!(/\p{Lu}/u.test(p[i])&&(/\p{Ll}/u.test(p[i-1])||/\p{Ll}/u.test(p[i+1]||''))))) continue;
+    for(let n=3;n<=8&&i+n<=p.length;n++) words.add(p.slice(i,i+n).toLowerCase());
+  }
+  const raw=Uint8Array.from(atob(PLUS),c=>c.charCodeAt(0));
+  for(const w of words){
+    let x;
+    try{
+      const base=await crypto.subtle.importKey('raw',e.encode(w),'PBKDF2',false,['deriveKey']);
+      const key=await crypto.subtle.deriveKey({name:'PBKDF2',hash:'SHA-256',salt:e.encode('menu-extra-v1'),iterations:150000},base,{name:'AES-GCM',length:256},false,['decrypt']);
+      x=JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:raw.slice(0,12)},key,raw.slice(12))));
+    }catch(err){ continue; }
+    plusSave({label:String(x.label),name:String(x.name),text:String(x.text),t:Date.now()}); plusShow(wait); return;
+  }
+}
+function plusSave(x){ const d=Trophees.load(); d.x=Object.assign(d.x||{},x); try{ localStorage.setItem('menu-trophees',JSON.stringify(d)); }catch(e){} }
+// La carte attend son tour : après les bandeaux, les messages et les fenêtres ouvertes. Elle revient à l'ouverture suivante si elle n'a pas été fermée.
+function plusShow(wait){
+  const x=Trophees.load().x; if(!x||x.vu||$('plus')) return;
+  const busy=()=>document.hidden||$('trophee')||$('splash')||!$('dlg').hidden||!$('tuto').hidden||($('chat')&&!$('chat').hidden)||$('helpOv').classList.contains('open');
+  if(wait||busy()){ clearTimeout(plusShow.t); plusShow.t=setTimeout(()=>plusShow(0),wait||500); return; }
+  const o=document.createElement('div'); o.id='plus'; o.setAttribute('role','dialog'); o.setAttribute('aria-modal','true'); o.setAttribute('aria-labelledby','plusTitle');
+  const add=(tag,t,to)=>{ const n=document.createElement(tag); n.textContent=t; to.appendChild(n); return n; };
+  const card=add('div','',o), box=add('section','',card); add('span','🏆',box).setAttribute('aria-hidden','true'); add('h2',x.name,box).id='plusTitle';
+  for(const l of x.text.split('\n')) add('p',l,box);
+  const b=add('button','Fermer',card); b.type='button';
+  const before=document.activeElement, end=()=>{ o.remove(); plusSave({vu:1}); if(before&&before.focus) before.focus({preventScroll:true}); };
+  // Petit écran : le bouton fait défiler tant qu'il reste du texte.
+  const more=()=>box.scrollHeight-box.scrollTop-box.clientHeight>4, draw=()=>{ box.classList.toggle('more',more()); b.textContent=more()?'Lire la suite':'Fermer'; };
+  box.onscroll=draw; b.onclick=()=>{ if(more()) box.scrollTop+=Math.max(60,box.clientHeight-70); else end(); };
+  o.onkeydown=e=>{ if(e.key==='Escape') end(); if(e.key==='Tab'){ e.preventDefault(); b.focus(); } };
+  document.body.appendChild(o); b.focus({preventScroll:true}); box.scrollTop=0; draw();
 }
 function dailyStreak(st){
   const d=new Date(), solved=k=>st.daily[k]&&st.daily[k].solved;
@@ -3924,7 +3974,7 @@ if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol)){
   }
 })();
 Chat.init({pseudo:getPseudo});
-Trophees.load();
+if(Trophees.load().x) plusShow(1000);
 Trophees.share(()=>!G.solo&&$('game').style.display==='block'&&!!getPseudo()&&!G.lost&&!G.over&&(G.box?!G.box.gone:G.online));
 // À qui est-ce ? (même lecture que la liste des parties)
 const onMe=()=>{ const st=gameStatus({role,gid:G.gid,G},null); return !!st.mine; };
