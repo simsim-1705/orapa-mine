@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="3f2ba795">
+<meta name="build" content="4a0a3725">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0f172a" id="themeColor">
 <meta name="mobile-web-app-capable" content="yes">
@@ -119,8 +119,12 @@ body.dragging,body.dragging *{user-select:none;-webkit-user-select:none;cursor:g
 #plus>div{box-sizing:border-box;width:100%;max-width:400px;max-height:100%;display:flex;flex-direction:column;padding:20px;border-radius:20px;border:2px solid #fbbf24;background:linear-gradient(135deg,#3a2a05,#6b4e0f);color:#fff;box-shadow:0 12px 40px rgba(0,0,0,.5)}
 #plus section{overflow:auto;min-height:0}
 #plus section.more{-webkit-mask-image:linear-gradient(#000 calc(100% - 56px),transparent);mask-image:linear-gradient(#000 calc(100% - 56px),transparent)}
-#plus span{display:block;text-align:center;font-size:52px;line-height:1.1}
-#plus h2{margin:8px 0 16px;text-align:center;text-transform:none;letter-spacing:0;font-weight:700;font-size:22px;line-height:1.25;color:#fde68a}
+#plus .top{position:relative;width:max-content;margin:0 auto 14px}
+#plus .top span{display:block;text-align:center;font-size:52px;line-height:1.1}
+#plus .top img{display:block;width:112px;height:112px;border-radius:12px}
+#plus .top img+span{position:absolute;right:-26px;bottom:-4px;font-size:42px}
+#plus .num{margin:0;text-align:center;font-size:14px;font-weight:700;letter-spacing:.04em;color:#fbbf24}
+#plus h2{margin:4px 0 16px;text-align:center;text-transform:none;letter-spacing:0;font-weight:700;font-size:22px;line-height:1.25;color:#fde68a}
 #plus p{margin:0 0 12px;font-size:16px;line-height:1.45;color:#fff}
 #plus button{display:block;width:100%;height:46px;flex:none;margin-top:12px;background:#fbbf24;border-color:#fbbf24;color:#1f1503;font-weight:700}
 #toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:70;background:var(--panel);border:1px solid var(--accent);border-radius:10px;padding:10px 14px;max-width:90vw;text-align:center}
@@ -1502,9 +1506,11 @@ const Trophees=(()=>{
     const d=read(KEY,null); if(d&&d.got&&d.since) return d;
     const n={v:1,since:jour(new Date()),got:{},wins:0,day:'',games:[]}; write(KEY,n); return n;
   }
-  const queue=[]; let showing=false;
+  const queue=[]; let showing=false, held=false;
+  // Retient les bandeaux, puis les laisse passer.
+  const hold=on=>{ held=on; next(); };
   function next(){
-    if(showing||!queue.length||document.hidden) return;
+    if(held||showing||!queue.length||document.hidden) return;
     const t=queue.shift(); showing=true;
     const d=document.createElement('button'); d.type='button'; d.id='trophee'; d.setAttribute('role','status');
     d.style.cssText='position:fixed;left:12px;right:12px;top:max(12px,env(safe-area-inset-top));z-index:90;max-width:420px;height:auto;margin:0 auto;display:flex;align-items:center;gap:12px;padding:12px 16px;border-radius:16px;text-align:left;background:linear-gradient(135deg,#3a2a05,#7a5a12);color:#fff;border:2px solid #fbbf24;box-shadow:0 8px 24px rgba(0,0,0,.45);font-weight:400';
@@ -1558,7 +1564,7 @@ const Trophees=(()=>{
     },2000);
   }
   const friends=()=>Object.values(read(AMIS,{})).sort((a,b)=>(b.l.length+b.h)-(a.l.length+a.h));
-  return {LIST,GAMES,byId,load,win,played,ended,victory,streak,mine,receive,share,friends};
+  return {LIST,GAMES,byId,load,win,hold,played,ended,victory,streak,mine,receive,share,friends};
 })();
 const $=id=>document.getElementById(id);
 let peer=null, conn=null, role=null;
@@ -2324,6 +2330,7 @@ function recordEnd(){
     if(n){ st.vs=st.vs||{}; const v=st.vs['n:'+n]=st.vs['n:'+n]||{played:0,won:0}; v.played++; if(G.winner===role) v.won++; }
   }
   saveStats(st);
+  if(G.winner!=='abandon'){ Trophees.hold(true); plusOpen(2500).catch(()=>false).then(on=>{ if(!on) Trophees.hold(false); }); }
   if(G.winner===role){
     if(!G.asks.length) Trophees.win('oA');
     if(G.solo&&G.actions<=8) Trophees.win('o4');
@@ -2333,15 +2340,15 @@ function recordEnd(){
     }
   }
   Trophees.ended();
-  if(G.winner!=='abandon') plusOpen(2500);
 }
 // Contenu scellé, ouvert ou non en fin de partie.
-const PLUS='VSzOlwiAAHD3j8OvGv963PQvvp2vK7NOicDMaQDC+vT7CXs6ysk4ejZ35q754g1dJ8gwU91215BgHkEtfJRiMhC+5a0KB/3Y9cdsekwqzC+ebxeBb09Wxi5Mx8rHpIlPkYflwQ839BUOTruaItGS9BMWVK+Y+Ey7nA1Bmb3g8OZ/DGfp+MY244PBlstVJ+mXeNrlklFqXiC8/u9swYNiHfTE3iKjefR2ZMbE5RL43WlLuwbQhpMLaZqGRMW8/cFIH7zsLvO/txiW6E6/ERAG08KGWFoh6f0El65KeJDR+kpIv8Op73tR/Glb4aXvhJ+kqCF5uEAucm7N6QavOekQHVXodgrgHZDtghpWSDAr/Pre1M2FzaaYODvreBC1acpdoBvrQ18eDy5lMOO/p/bu1PMFgB5DWFgzRr5W4VgrAXYYzykGhsV+Bo2zEWg80KHvJDWf/VZgE0KeCG7ArweQu3k+PtwxsqAC/Mcc6brgHLp2E0WbMGx2suaw+zCUWoKuNOGxrPnk3PfeW0l2bAcrVEC57W5J6G7/5tUTniyVH1MGvAW8QBnAjI1/jIoNJAuRdHJyglov6pbtQSntsI581NHUIBrcN3/m2vc/rGjSfIDYQCr5xzTJMfJ6HlAH6Rd6Pn9ZuGyRqCDHRSwgjJyIi5YyTyssELoTCkrMer3k4jds+z+lqW8WgZxYmH5m5XfNwi5qfdo4XaXOim0WRUCsjlRAYpvJRgD9QUT1iMXi9qHju7H2PeM19NP/kt03Z+EtXuqXHmWMUnhMmzyoRGu2IJcpGtgDwZfeqDy8kZGmb66t1QPAbLeT1cVOknmJEkinrWxHUXNDd8PLwYEvUIQ5TA8rP+7cH2MfktHqEbdK+SGirs0DBj0aH/ec7WhOG+ucwacyASOXtxFKtR2LagV7ldl4cZp5fZGRYk035iFqmHFrnNYMrRCKKPxj7QzHHjOmsvEOeQkzjsXrKhNmJbBKxHLeuYqCkrHgbfrbsI7CBRThAYc8ZTtHpRo7TWsCNCAgMEsb7fQ8iJz3H3LbvFrKJrtowEllAp7JMRey8sqPdUOqEuXhSPZA8VPJLcyeDS2gpTnxRhP2VkBvknGs';
+const PLUS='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';
 let plusTried='';
+// Rend vrai si la carte va s'afficher : elle passe avant les bandeaux.
 async function plusOpen(wait){
-  const d=Trophees.load(); if(d.x){ if(!d.x.vu) plusShow(wait); return; }
+  const d=Trophees.load(), k=PLUS.slice(0,8); if(d.x&&d.x.k===k){ if(!d.x.vu) plusShow(wait); return !d.x.vu; }
   const p=getPseudo(), words=new Set(), e=new TextEncoder(), L=/\p{L}/u;
-  if(!p||p===plusTried||!window.crypto||!crypto.subtle) return;
+  if(!p||p===plusTried||!window.crypto||!crypto.subtle) return false;
   plusTried=p;
   for(let i=0;i<p.length;i++){
     if(!L.test(p[i])||(i&&L.test(p[i-1])&&!(/\p{Lu}/u.test(p[i])&&(/\p{Ll}/u.test(p[i-1])||/\p{Ll}/u.test(p[i+1]||''))))) continue;
@@ -2355,21 +2362,23 @@ async function plusOpen(wait){
       const key=await crypto.subtle.deriveKey({name:'PBKDF2',hash:'SHA-256',salt:e.encode('menu-extra-v1'),iterations:150000},base,{name:'AES-GCM',length:256},false,['decrypt']);
       x=JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:raw.slice(0,12)},key,raw.slice(12))));
     }catch(err){ continue; }
-    plusSave({label:String(x.label),name:String(x.name),text:String(x.text),t:Date.now()}); plusShow(wait); return;
+    plusSave({k,label:String(x.label),num:String(x.num||''),name:String(x.name),text:String(x.text),img:/^data:image\//.test(x.img)?x.img:'',alt:String(x.alt||''),t:d.x?d.x.t:Date.now()}); plusShow(wait); return !(d.x&&d.x.vu);
   }
+  return false;
 }
 function plusSave(x){ const d=Trophees.load(); d.x=Object.assign(d.x||{},x); try{ localStorage.setItem('menu-trophees',JSON.stringify(d)); }catch(e){} }
-// La carte attend son tour : après les bandeaux, les messages et les fenêtres ouvertes. Elle revient à l'ouverture suivante si elle n'a pas été fermée.
+// La carte attend que l'écran soit libre (bandeau déjà affiché, message, fenêtre ouverte). Elle revient à l'ouverture suivante si elle n'a pas été fermée.
 function plusShow(wait){
   const x=Trophees.load().x; if(!x||x.vu||$('plus')) return;
   const busy=()=>document.hidden||$('trophee')||$('splash')||!$('dlg').hidden||!$('tuto').hidden||($('chat')&&!$('chat').hidden)||$('helpOv').classList.contains('open');
   if(wait||busy()){ clearTimeout(plusShow.t); plusShow.t=setTimeout(()=>plusShow(0),wait||500); return; }
   const o=document.createElement('div'); o.id='plus'; o.setAttribute('role','dialog'); o.setAttribute('aria-modal','true'); o.setAttribute('aria-labelledby','plusTitle');
   const add=(tag,t,to)=>{ const n=document.createElement(tag); n.textContent=t; to.appendChild(n); return n; };
-  const card=add('div','',o), box=add('section','',card); add('span','🏆',box).setAttribute('aria-hidden','true'); add('h2',x.name,box).id='plusTitle';
+  const card=add('div','',o), box=add('section','',card); const top=add('div','',box); top.className='top'; if(x.img){ const i=add('img','',top); i.src=x.img; i.alt=x.alt||''; }
+  add('span','🏆',top).setAttribute('aria-hidden','true'); if(x.num) add('p',x.num,box).className='num'; add('h2',x.name,box).id='plusTitle';
   for(const l of x.text.split('\n')) add('p',l,box);
   const b=add('button','Fermer',card); b.type='button';
-  const before=document.activeElement, end=()=>{ o.remove(); plusSave({vu:1}); if(before&&before.focus) before.focus({preventScroll:true}); };
+  const before=document.activeElement, end=()=>{ o.remove(); plusSave({vu:1}); Trophees.hold(false); if(before&&before.focus) before.focus({preventScroll:true}); };
   // Petit écran : le bouton fait défiler tant qu'il reste du texte.
   const more=()=>box.scrollHeight-box.scrollTop-box.clientHeight>4, draw=()=>{ box.classList.toggle('more',more()); b.textContent=more()?'Lire la suite':'Fermer'; };
   box.onscroll=draw; b.onclick=()=>{ if(more()) box.scrollTop+=Math.max(60,box.clientHeight-70); else end(); };
@@ -3974,7 +3983,7 @@ if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol)){
   }
 })();
 Chat.init({pseudo:getPseudo});
-if(Trophees.load().x) plusShow(1000);
+if(Trophees.load().x&&!Trophees.load().x.vu) plusShow(1000);
 Trophees.share(()=>!G.solo&&$('game').style.display==='block'&&!!getPseudo()&&!G.lost&&!G.over&&(G.box?!G.box.gone:G.online));
 // À qui est-ce ? (même lecture que la liste des parties)
 const onMe=()=>{ const st=gameStatus({role,gid:G.gid,G},null); return !!st.mine; };
