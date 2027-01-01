@@ -189,3 +189,6 @@ Dans une partie en ligne avec code, le bouton bulle ouvre la conversation (300 c
 
 ## Énigme corsée du week-end
 Le samedi et le dimanche, l'énigme du jour se joue avec le diamant et le corps noir. Même série, même calendrier, même duel. Deux joueurs doivent avoir la même version pour avoir la même mine.
+
+## Trophées
+Une partie des 28 trophées communs se gagne dans ce jeu ; la liste est dans le menu. Ils comptent à partir de la première ouverture de la version qui les apporte. Un bandeau les annonce. Dans une partie en ligne, l'autre joueur reçoit la liste de vos trophées visibles et le nombre de vos trophées cachés, jamais leur nom.
